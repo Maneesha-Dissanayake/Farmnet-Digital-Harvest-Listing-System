@@ -23,6 +23,8 @@ const io = new Server(server, {
   },
 });
 
+app.set("io", io);
+
 // Only logged-in users can connect.
 // userId comes from the verified token, NOT from the client.
 io.use((socket, next) => {
@@ -61,25 +63,17 @@ io.on("connection", (socket) => {
   io.emit("onlineUsers", users);
   
 
-  socket.on("sendMessage", (data) => {
-    console.log("SEND MESSAGE SOCKET:", data);
-    console.log("SENDING TO ROOM:", data.receiverId);
-
-    io.to(data.receiverId).emit("receiveMessage", data);
-  });
-
+ 
   socket.on("typing", (data) => {
-    console.log("Typing Event:", data);
-    socket.to(data.receiverId).emit("typing", {
-      senderId: data.senderId,
+    socket.to(String(data.receiverId)).emit("typing", {
+      senderId: socket.userId,
     });
   });
 
   socket.on("stopTyping", (data) => {
-    console.log("Stop Typing Event:", data);
-    socket.to(data.receiverId).emit("stopTyping", {
-      senderId: data.senderId,
-    });
+  socket.to(String(data.receiverId)).emit("stopTyping", {
+    senderId: socket.userId,
+  });
   });
 
   socket.on("disconnect", () => {
