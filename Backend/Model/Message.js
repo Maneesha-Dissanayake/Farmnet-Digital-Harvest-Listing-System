@@ -11,14 +11,23 @@ const messageSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    validate: {
+      validator: (id) => mongoose.Types.ObjectId.isValid(id),
+      message: "Invalid sender ID",
+    },
     receiverId: {
       type: String,
       required: true,
+    },
+    validate: {
+      validator: (id) => mongoose.Types.ObjectId.isValid(id),
+      message: "Invalid receiver ID",
     },
     message: {
       type: String,
       trim: true,
       required: true,
+      maxlength: 1000,
     },
     text: {
       type: String,
@@ -37,6 +46,9 @@ messageSchema.pre("save", function () {
   } else if (!this.text && this.message) {
     this.text = this.message;
   }
+  if (this.senderId === this.receiverId) {
+  throw new Error("Sender and receiver cannot be the same");
+}
 });
 
 module.exports = mongoose.model("Message", messageSchema);

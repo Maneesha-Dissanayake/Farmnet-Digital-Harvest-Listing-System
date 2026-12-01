@@ -57,6 +57,7 @@ const sendMessage = async (req, res) => {
           message: "Message must be a string",
         });
       }
+      const cleanMessage = message.trim();
 
 
       if (!cleanMessage) {
@@ -150,31 +151,55 @@ const sendMessage = async (req, res) => {
   });
 }
 
-    if (productId) {
-      const product = await Advertisement.findById(productId);
+   
 
-      if (!product) {
-        return res.status(404).json({
-          success: false,
-          message: "Advertisement not found",
-        });
-      }
+if (productId) {
+  const product = await Advertisement.findById(productId);
 
-      const sellerParticipantId =sender.role === "seller" ? senderId : receiverId;
+  if (!product) {
+    return res.status(404).json({
+      success: false,
+      message: "Advertisement not found",
+    });
+  }
 
-      if (String(product.seller_id) !== String(sellerParticipantId)) {
-        return res.status(403).json({
-          success: false,
-          message: "This product does not belong to the receiver",
-        });
-      }
-    }
+  const sellerParticipantId =
+    sender.role === "seller" ? senderId : receiverId;
+
+  if (String(product.seller_id) !== String(sellerParticipantId)) {
+    return res.status(403).json({
+      success: false,
+      message: "This product does not belong to the seller",
+    });
+  }
+}
 
     let conversation = await findConversation(
-  senderId,
-  receiverId,
-  productId
+      senderId,
+      receiverId,
+      productId
 );
+    
+      if (
+        conversation &&
+        (
+          !conversation.participants.some(
+            (id) => String(id) === senderId
+          ) ||
+          !conversation.participants.some(
+            (id) => String(id) === String(receiverId)
+          )
+        )
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Invalid conversation participants",
+        });
+      }
+
+
+
+
 
     // If it doesn't exist, create a new conversation
     if (!conversation) {
@@ -185,7 +210,7 @@ const sendMessage = async (req, res) => {
       });
     } 
 
-    const cleanMessage = message.trim();
+    
     const newMessage = new Message({
       conversationId: conversation._id,
       senderId,

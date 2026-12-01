@@ -141,7 +141,12 @@ const [selectedUser, setSelectedUser] = useState({
         console.log("Loading messages...");
 
         const response = await fetch(
-          `http://localhost:5000/api/chat/${currentUserId}/${selectedUserId}?productId=${productId}`
+          `http://localhost:5000/api/chat/${currentUserId}/${selectedUserId}?productId=${productId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
         );
 
         const data = await response.json();
@@ -180,6 +185,7 @@ const [selectedUser, setSelectedUser] = useState({
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
             senderId: currentUserId,
@@ -211,12 +217,7 @@ const [selectedUser, setSelectedUser] = useState({
           ...prevMessages,
           newMessage,
         ]);
-        // Emit the message to the receiver via Socket.IO
-        socket.emit("sendMessage", {
-          senderId: currentUserId,
-          receiverId: selectedUserId,
-          message: savedMessage.message,
-        });
+        
 
       }
     } catch (error) {
