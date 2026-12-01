@@ -43,23 +43,23 @@ const onlineUsers = new Map();
 io.on("connection", (socket) => {
   console.log("Socket connected:", socket.id);
 
-  socket.on("join", (userId) => {
-    socket.userId = userId;
-    socket.join(userId);
+  const userId = socket.userId;
 
-    if (!onlineUsers.has(userId)) {
-      onlineUsers.set(userId, new Set());
-    }
+  socket.join(userId);
 
-    onlineUsers.get(userId).add(socket.id);
+  if (!onlineUsers.has(userId)) {
+    onlineUsers.set(userId, new Set());
+  }
 
-    const users = Array.from(onlineUsers.keys());
+  onlineUsers.get(userId).add(socket.id);
 
-    console.log("JOIN:", userId);
-    console.log("ONLINE USERS:", users);
+  const users = Array.from(onlineUsers.keys());
 
-    io.emit("onlineUsers", users);
-  });
+  console.log("JOIN:", userId);
+  console.log("ONLINE USERS:", users);
+
+  io.emit("onlineUsers", users);
+  
 
   socket.on("sendMessage", (data) => {
     console.log("SEND MESSAGE SOCKET:", data);

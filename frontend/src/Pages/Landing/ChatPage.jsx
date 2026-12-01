@@ -111,21 +111,12 @@ const [selectedUser, setSelectedUser] = useState({
   socket.on("stopTyping", handleStopTyping);
 
   // Then join room
-  const joinCurrentUser = () => {
-    console.log("JOINING USER:", currentUserId);
-    socket.emit("join", currentUserId);
-  };
-
-  socket.on("connect", joinCurrentUser);
-
-  if (!socket.connected) {
-    socket.connect();
-  } else {
-    joinCurrentUser();
-  }
+if (!socket.connected) {
+  socket.connect();
+}
 
   return () => {
-    socket.off("connect", joinCurrentUser);
+    
     socket.off("onlineUsers", handleOnlineUsers);
     socket.off("receiveMessage", handleReceiveMessage);
     socket.off("typing", handleTyping);
