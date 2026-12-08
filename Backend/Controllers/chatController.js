@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const Advertisement = require("../Model/advertiesetment");
+const Advertisement = require("../Model/Advertiesetment");
 
 const Message = require("../Model/Message");
 const Conversation = require("../Model/Conversation");
@@ -18,7 +18,10 @@ const isValidProductId = (productId) => {
 
 // Find conversation using participants and product
 const findConversation = (user1, user2, productId) => {
+  const participantKey = createParticipantKey(user1, user2);
+
   const query = {
+    participantKey,
     participants: {
       $all: [String(user1), String(user2)],
       $size: 2,
@@ -203,12 +206,25 @@ if (productId) {
 
     // If it doesn't exist, create a new conversation
     if (!conversation) {
-      conversation = await Conversation.create({
-        participants: [senderId, receiverId],
-        lastMessageText: "",
-        ...(productId ? { productId } : {}),
-      });
-    } 
+      try {
+        conversation = await Conversation.create({
+          participants: [senderId, receiverId],
+          participantKey: createParticipantKey(senderId, receiverId),
+          lastMessageText: "",
+          ...(productId ? { productId } : {}),
+        });
+      } catch (error) {
+        if (error.code === 11000) {
+          conversation = await findConversation(
+            senderId,
+            receiverId,
+            productId
+          );
+        } else {
+          throw error;
+        }
+      }
+    }
 
     
     const newMessage = new Message({
@@ -226,7 +242,13 @@ if (productId) {
     const io = req.app.get("io");
 
     if (io) {
-      io.to(String(receiverId)).emit("receiveMessage", savedMessage);
+      io.to(String(receiverId)).emit("receiveMessage", {
+        ...savedMessage.toObject(),
+        senderId: String(senderId),
+        receiverId: String(receiverId),
+      });
+
+      console.log("MESSAGE SENT TO ROOM:", String(receiverId));
     }
 
     res.status(201).json({
@@ -335,6 +357,7 @@ const getMessages = async (req, res) => {
 const createOrGetConversation = async (req, res) => {
   try {
     const { buyerId, sellerId, productId } = req.body;
+    console.log("CONVERSATION REQUEST:", req.body);
 
 if (!buyerId || !sellerId) {
   return res.status(400).json({
@@ -457,16 +480,32 @@ if (
       sellerId,
       productId
     );
+    console.log("EXISTING CONVERSATION:", conversation);
 
     // Create only if it doesn't exist
-    if (!conversation) {
-      conversation = await Conversation.create({
-        participants: [buyerId, sellerId],
-        productId: productId || null,
-        lastMessageText: "",
-      });
-    }
+   if (!conversation) {
+      try {
+        conversation = await Conversation.create({
+          participants: [buyerId, sellerId],
+          participantKey: createParticipantKey(buyerId, sellerId),
+          productId: productId || null,
+          lastMessageText: "",
+        });
 
+        console.log("CREATED CONVERSATION:", conversation);
+
+      } catch (error) {
+        if (error.code === 11000) {
+          conversation = await findConversation(
+            buyerId,
+            sellerId,
+            productId
+          );
+        } else {
+          throw error;
+        }
+      }
+    }
     return res.status(200).json({
       success: true,
       data: conversation,
@@ -514,9 +553,28 @@ const getUserConversations = async (req, res) => {
       participants: userId,
     }).sort({ updatedAt: -1 });
 
+    // Remove duplicate users from conversation list
+    const uniqueConversations = [];
+    const seenUsers = new Set();
+
+    for (const conversation of conversations) {
+      const otherUserId = conversation.participants.find(
+        (id) => String(id) !== String(userId)
+      );
+
+      if (!otherUserId) continue;
+
+      const otherUserKey = String(otherUserId);
+
+      if (!seenUsers.has(otherUserKey)) {
+        seenUsers.add(otherUserKey);
+        uniqueConversations.push(conversation);
+      }
+    }
+
     // Get the other user's details
     const conversationList = await Promise.all(
-      conversations.map(async (conversation) => {
+      uniqueConversations.map(async (conversation) => {
 
         const otherUserId = conversation.participants.find(
           (id) => String(id) !== String(userId)

@@ -10,18 +10,18 @@ const messageSchema = new mongoose.Schema(
     senderId: {
       type: String,
       required: true,
-    },
-    validate: {
-      validator: (id) => mongoose.Types.ObjectId.isValid(id),
-      message: "Invalid sender ID",
+        validate: {
+          validator: (id) => mongoose.Types.ObjectId.isValid(id),
+          message: "Invalid sender ID",
+        },
     },
     receiverId: {
       type: String,
       required: true,
-    },
-    validate: {
-      validator: (id) => mongoose.Types.ObjectId.isValid(id),
-      message: "Invalid receiver ID",
+      validate: {
+        validator: (id) => mongoose.Types.ObjectId.isValid(id),
+        message: "Invalid receiver ID",
+      },
     },
     message: {
       type: String,

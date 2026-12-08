@@ -367,6 +367,7 @@ const ProductDetails = () => {
                   <button
                     type="button"
                     onClick={async () => {
+                          console.log("CHAT BUTTON CLICKED!");
                           const token = localStorage.getItem('token');
 
                           if (!token) {
@@ -377,7 +378,9 @@ const ProductDetails = () => {
                           }
 
                           if (!currentUserId || !sellerId) {
-                            console.error("Buyer ID or Seller ID missing");
+                            console.log("Current User ID:", currentUserId);
+                            console.log("Seller ID:", sellerId);
+                            alert("User ID or Seller ID is missing!");
                             return;
                           }
 
@@ -388,8 +391,11 @@ const ProductDetails = () => {
                                 buyerId: currentUserId,
                                 sellerId: sellerId,
                                 productId: product._id
-                              }
-                            );
+                              },
+                              {headers: {
+                                    Authorization: `Bearer ${token}`
+                                  }}
+                                );
 
                             console.log("CONVERSATION:", response.data);
 

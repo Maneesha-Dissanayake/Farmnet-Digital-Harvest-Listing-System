@@ -1,4 +1,4 @@
-const Advertiesetment = require('../Model/Advertiesetment');
+const Advertiesetment = require("../Model/Advertiesetment");
 
 // 1. Create new Advertisement
 const createAdvertisement = async (req, res) => {

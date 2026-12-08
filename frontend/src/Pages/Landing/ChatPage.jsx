@@ -9,7 +9,8 @@ import MessageInput from "../../Components/Chat/MessageInput";
 import Nav from "../../Components/Nav";
 
 const socket = io("http://localhost:5000", {
-  auth: { token: localStorage.getItem("11de75a50551a0775144b3bfc73111559057a9756761c79268182a44bae259acb1e1bd782889cb5056c12b4e843441863bc0f5b58beb01d961764befb18e30cd") },
+  autoConnect: false,
+  auth: { token: localStorage.getItem("token") },
 });
 function ChatPage() {
 const params = new URLSearchParams(window.location.search);
@@ -20,8 +21,7 @@ const productId = params.get("product");
 
 
 // Logged-in user's real MongoDB ID
-const token = localStorage.getItem("11de75a50551a0775144b3bfc73111559057a9756761c79268182a44bae259acb1e1bd782889cb5056c12b4e843441863bc0f5b58beb01d961764befb18e30cd");
-
+const token = localStorage.getItem("token");
 let currentUserId = null;
 let currentUserRole = null;
 
@@ -41,11 +41,13 @@ console.log("PRODUCT:", productId);
 
 const [selectedUser, setSelectedUser] = useState({
   userId: recipientId,
+  productId: productId,
   name: "Seller",
   status: "ACTIVE NEGOTIATION",
 });
 
   const selectedUserId = selectedUser.userId;
+  const selectedProductId = selectedUser.productId || productId;
   const [messages, setMessages] = useState([]);
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [isTyping, setIsTyping] = useState(false);
@@ -73,21 +75,28 @@ const [selectedUser, setSelectedUser] = useState({
       return;
     }
     
-    const newMessage = {
-      id: Date.now(),
-      sender: "other",
-      text: data.message,
-      time: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    };
+    
+const newMessage = {
+  id: data._id || data.id,
+  sender: "other",
+  text: data.message,
+  time: new Date(data.createdAt || Date.now()).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  }),
+};
 
-    setMessages((prevMessages) => [
-      ...prevMessages,
-      newMessage,
-    ]);
-  };
+setMessages((prevMessages) => {
+  const alreadyExists = prevMessages.some(
+    (msg) => String(msg.id) === String(newMessage.id)
+  );
+
+  if (alreadyExists) return prevMessages;
+
+  return [...prevMessages, newMessage];
+});
+};
+
 
 
   // Typing started
@@ -131,8 +140,14 @@ if (!socket.connected) {
       try {
         console.log("Loading messages...");
 
+        if (!currentUserId || !selectedUserId) {
+          console.log("Waiting for valid user IDs...");
+          setMessages([]);
+          return;
+        }
+
         const response = await fetch(
-          `http://localhost:5000/api/chat/${currentUserId}/${selectedUserId}?productId=${productId}`,
+          `http://localhost:5000/api/chat/${currentUserId}/${selectedUserId}?productId=${selectedProductId || ""}`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -165,7 +180,7 @@ if (!socket.connected) {
     };
 
     loadMessages();
-  }, [selectedUserId]);
+  }, [selectedUserId, selectedProductId, currentUserId, token]);
 
   // Send message
   const sendMessage = async (message) => {
@@ -182,7 +197,7 @@ if (!socket.connected) {
             senderId: currentUserId,
             receiverId: selectedUserId,
             message: message,
-            productId: productId, // Include the productId in the request body
+            productId: selectedProductId, // Include the productId in the request body
           }),
         }
       );
@@ -204,10 +219,17 @@ if (!socket.connected) {
           }),
         };
 
-        setMessages((prevMessages) => [
-          ...prevMessages,
-          newMessage,
-        ]);
+       
+        setMessages((prevMessages) => {
+          const alreadyExists = prevMessages.some(
+            (msg) => String(msg.id) === String(newMessage.id)
+          );
+
+          if (alreadyExists) return prevMessages;
+
+          return [...prevMessages, newMessage];
+        });
+
         
 
       }

@@ -19,11 +19,6 @@ function MessageList({ messages,isTyping,typingUser }) {
               isMe ? "items-end" : "items-start"
             }`}
           >
-            {!isMe && (
-              <span className="mb-1 ml-1 text-[9px] font-medium text-gray-700">
-                Kasun Perera
-              </span>
-            )}
 
             <div
               className={`max-w-[72%] rounded-xl px-3 py-2 text-[14px] leading-relaxed ${

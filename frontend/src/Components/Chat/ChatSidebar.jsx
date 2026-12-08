@@ -13,8 +13,17 @@ function ChatSidebar({ selectedUser, setSelectedUser, unreadCounts, setUnreadCou
     if (!currentUserId) return;
 
     try {
+      const token = localStorage.getItem("token");
+
       const response = await fetch(
-        `http://localhost:5000/api/chat/conversations/${currentUserId}`
+        `http://localhost:5000/api/chat/conversations/${currentUserId}`,
+        {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        }
       );
 
       const data = await response.json();

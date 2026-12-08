@@ -11,6 +11,7 @@ const AdvertiestmentRoute = require("./Routes/AdvertiestmentRoute");
 const authRoutes = require("./Routes/authRoutes");
 const adminRoutes = require("./Routes/adminRoutes");
 const reviewRoutes = require('./Routes/reviewRoutes');
+const Conversation = require("./Model/Conversation");
 
 const app = express();
 const server = http.createServer(app);
@@ -64,17 +65,56 @@ io.on("connection", (socket) => {
   
 
  
-  socket.on("typing", (data) => {
-    socket.to(String(data.receiverId)).emit("typing", {
-      senderId: socket.userId,
-    });
-  });
+  socket.on("typing", async (data) => {
+  try {
+    const receiverId = String(data.receiverId);
+    const senderId = socket.userId;
 
-  socket.on("stopTyping", (data) => {
-  socket.to(String(data.receiverId)).emit("stopTyping", {
-    senderId: socket.userId,
-  });
-  });
+    if (!receiverId || senderId === receiverId) return;
+
+    const conversation = await Conversation.findOne({
+      participants: {
+        $all: [senderId, receiverId],
+        $size: 2,
+      },
+    });
+
+    if (!conversation) return;
+
+    socket.to(receiverId).emit("typing", {
+      senderId,
+    });
+
+  } catch (error) {
+    console.error("Typing error:", error);
+  }
+});
+
+
+socket.on("stopTyping", async (data) => {
+  try {
+    const receiverId = String(data.receiverId);
+    const senderId = socket.userId;
+
+    if (!receiverId || senderId === receiverId) return;
+
+    const conversation = await Conversation.findOne({
+      participants: {
+        $all: [senderId, receiverId],
+        $size: 2,
+      },
+    });
+
+    if (!conversation) return;
+
+    socket.to(receiverId).emit("stopTyping", {
+      senderId,
+    });
+
+  } catch (error) {
+    console.error("Stop typing error:", error);
+  }
+});
 
   socket.on("disconnect", () => {
     const userId = socket.userId;
