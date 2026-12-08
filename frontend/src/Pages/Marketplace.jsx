@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react'; //store change data ,fetch advertisetement,filter data
 import axios from 'axios';
 import { FiSearch, FiChevronDown, FiMapPin, FiRotateCcw } from 'react-icons/fi';
 import HarvestCard from '../Components/HarvestCard';
@@ -31,22 +31,24 @@ const CATEGORIES = [
 ];
 
 const Marketplace = () => {
-  const [listings, setListings] = useState([]);
+  const [listings, setListings] = useState([]); //store advertisetement 
   const [loading, setLoading] = useState(true);
 
   // Form input controls
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(''); //search input
   const [category, setCategory] = useState('All Categories');
   const [district, setDistrict] = useState('Any District');
   const [maxQty, setMaxQty] = useState(5000);
+  const [minPrice, setMinPrice] = useState(0);
   const [maxPrice, setMaxPrice] = useState(5000);
 
   // Active filters apply
-  const [activeFilters, setActiveFilters] = useState({
+  const [activeFilters, setActiveFilters] = useState({ //filter apply only when user click this
     search: '',
     category: 'All Categories',
     district: 'Any District',
     maxQty: 5000,
+    minPrice: 0,
     maxPrice: 5000,
   });
 
@@ -58,7 +60,7 @@ const Marketplace = () => {
         if (response.data.success && Array.isArray(response.data.listings)) {
           setListings(response.data.listings);
         } else if (Array.isArray(response.data)) {
-          setListings(response.data);
+          setListings(response.data); //save data to listings state
         }
       } catch (error) {
         try {
@@ -84,6 +86,7 @@ const Marketplace = () => {
       category,
       district,
       maxQty,
+      minPrice,
       maxPrice,
     });
   };
@@ -94,12 +97,14 @@ const Marketplace = () => {
     setCategory('All Categories');
     setDistrict('Any District');
     setMaxQty(5000);
+    setMinPrice(0);
     setMaxPrice(5000);
     setActiveFilters({
       search: '',
       category: 'All Categories',
       district: 'Any District',
       maxQty: 5000,
+      minPrice: 0,
       maxPrice: 5000,
     });
   };
@@ -125,7 +130,7 @@ const Marketplace = () => {
       const itemQty = Number(item.quantity) || 0;
       const itemPrice = Number(item.pricePerUnit || item.price) || 0;
       const matchesQty = itemQty <= activeFilters.maxQty;
-      const matchesPrice = itemPrice <= activeFilters.maxPrice;
+      const matchesPrice = itemPrice >= activeFilters.minPrice && itemPrice <= activeFilters.maxPrice;
 
       return matchesSearch && matchesCategory && matchesDistrict && matchesQty && matchesPrice;
     });
@@ -151,7 +156,7 @@ const Marketplace = () => {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleApplyFilters()}
+              onKeyDown={(e) => e.key === 'Enter' && handleApplyFilters()} //if user presses enter, apply filters
               placeholder="Search vegetables, fruits, or grains..."
               className="w-full pl-12 pr-4 py-3 bg-white border border-gray-200 hover:border-gray-300 rounded-xl text-sm sm:text-base text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 transition"
             />
@@ -191,20 +196,58 @@ const Marketplace = () => {
             </div>
 
             {/* Price Slider */}
-            <div className="bg-white border border-gray-200 rounded-xl px-4 py-2.5 flex flex-col justify-center">
+            {/* Price Slider (Dual Dot - 100% Tailwind CSS) */}
+            <div className="bg-white border border-gray-200 rounded-xl px-4 py-2.5 flex flex-col justify-center select-none">
               <div className="flex justify-between text-xs font-bold text-gray-500 uppercase tracking-tight">
                 <span>Price Range</span>
-                <span className="text-emerald-700 font-extrabold">Rs. {maxPrice}</span>
+                <span className="text-emerald-700 font-extrabold">Rs. {minPrice} - {maxPrice}</span>
               </div>
-              <input
-                type="range"
-                min="50"
-                max="5000"
-                step="50"
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(Number(e.target.value))}
-                className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-emerald-700 mt-1.5"
-              />
+
+              <div className="relative flex items-center h-6 mt-1">
+                {/* Background Gray Track */}
+                <div className="absolute w-full h-1.5 bg-gray-200 rounded-lg pointer-events-none" />
+
+                {/* Highlighted Emerald Connecting Bar */}
+                <div
+                  className="absolute h-1.5 bg-emerald-700 rounded-lg pointer-events-none"
+                  style={{
+                    left: `${(minPrice / 5000) * 100}%`,
+                    width: `${((maxPrice - minPrice) / 5000) * 100}%`,
+                  }}
+                />
+
+                {/* Left Dot (Min Range Slider) */}
+                <input
+                  type="range"
+                  min="0"
+                  max="5000"
+                  step="50"
+                  value={minPrice}
+                  onChange={(e) => {
+                    const value = Number(e.target.value);
+                    if (value <= maxPrice - 100) {
+                      setMinPrice(value);
+                    }
+                  }}
+                  className="absolute w-full h-1.5 appearance-none bg-transparent pointer-events-none accent-emerald-700 focus:outline-none z-30 [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:cursor-pointer"
+                />
+
+                {/* Right Dot (Max Range Slider) */}
+                <input
+                  type="range"
+                  min="0"
+                  max="5000"
+                  step="50"
+                  value={maxPrice}
+                  onChange={(e) => {
+                    const value = Number(e.target.value);
+                    if (value >= minPrice + 100) {
+                      setMaxPrice(value);
+                    }
+                  }}
+                  className="absolute w-full h-1.5 appearance-none bg-transparent pointer-events-none accent-emerald-700 focus:outline-none z-20 [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:cursor-pointer"
+                />
+              </div>
             </div>
 
             {/* District Dropdown */}
@@ -276,7 +319,7 @@ const Marketplace = () => {
         ) : (
           <div className="w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-6 sm:gap-7">
             {filteredListings.map((item) => (
-              <HarvestCard key={item._id} item={item} />
+              <HarvestCard key={item._id} item={item} />  //filterd listing applied to this
             ))}
           </div>
         )}

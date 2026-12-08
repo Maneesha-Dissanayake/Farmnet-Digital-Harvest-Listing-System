@@ -1,15 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react'; //store chang data
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Swal from 'sweetalert2';
-import { FiEdit2, FiTrash2, FiSearch, FiList, FiMessageSquare, FiStar } from 'react-icons/fi';
+import { FiEdit2, FiTrash2, FiSearch} from 'react-icons/fi';
 import Sidebar from './Components/Sidebar';
 
 function Dashboard() {
   const navigate = useNavigate();
   const [myListings, setMyListings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(''); //serach bar
 
   // Fetch only this seller's advertisements
   useEffect(() => {
@@ -19,7 +19,7 @@ function Dashboard() {
         let response;
         try {
           response = await axios.get('http://localhost:5000/api/advertisements/my-ads', {
-            headers: { Authorization: `Bearer ${token}` },
+            headers: { Authorization: `Bearer ${token}` }, //authentication token
           });
         } catch (err) {
           response = await axios.get('http://localhost:5000/api/advertisement/my-ads', {
@@ -88,7 +88,7 @@ function Dashboard() {
   };
 
   const filteredListings = myListings.filter((item) =>
-    item.title?.toLowerCase().includes(searchQuery.toLowerCase())
+    item.title?.toLowerCase().includes(searchQuery.toLowerCase())  //search bar filter
   );
 
   return (
@@ -118,7 +118,7 @@ function Dashboard() {
             </div>
           </div>
 
-          {/* Statistics Cards */}
+          {/* Statistics Cards */}{/*}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-5">
               <div className="w-12 h-12 rounded-full bg-emerald-50 flex items-center justify-center shrink-0">
@@ -149,7 +149,7 @@ function Dashboard() {
                 <h2 className="text-2xl font-black text-gray-900">4.9 / 5.0</h2>
               </div>
             </div>
-          </div>
+          </div>*/}
 
           {/* Listings Table */}
           <div className="bg-white border border-gray-100 rounded-2xl shadow-sm w-full overflow-hidden flex flex-col">
@@ -223,7 +223,7 @@ function Dashboard() {
                           <div className="flex items-center justify-end gap-3">
                             <button
                               type="button"
-                              onClick={() => navigate(`/post-advertisement?edit=${item._id}`)}
+                              onClick={() => navigate(`/edit-advertisement/${item._id}`)}
                               className="p-2 text-gray-400 hover:text-emerald-600 transition rounded-lg hover:bg-emerald-50"
                             >
                               <FiEdit2 className="text-base" />
