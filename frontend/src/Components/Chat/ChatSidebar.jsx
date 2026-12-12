@@ -1,8 +1,5 @@
 import React, { useEffect,useState } from "react";
 
-import kasunImg from "../../Assets/kasun.png";
-import anilImg from "../../Assets/Anil.png";
-import priyaImg from "../../Assets/priya.png";
 
 function ChatSidebar({ selectedUser, setSelectedUser, unreadCounts, setUnreadCounts,currentUserId }) {
   const [search, setSearch] = useState("");
@@ -95,11 +92,10 @@ return () => {
             }`}
           >
             <img
-              src={user.image}
+              src={user.image || "/default-profile.png"}
               alt={user.name}
               className="h-10 w-10 shrink-0 rounded-full object-cover"
             />
-
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="truncate text-[13px] font-semibold text-gray-800">

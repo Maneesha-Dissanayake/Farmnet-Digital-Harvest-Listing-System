@@ -144,7 +144,14 @@ const ProductDetails = () => {
     ? new Date(product.harvestDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     : 'Available Now';
 
-  const sellerName = product.seller_id?.fullName || 'Verified Cultivator';
+  const sellerName = product.seller_id?.fullName ||
+    product.seller_id?.username ||
+    product.seller_id?.name ||
+   'Verified Cultivator';
+
+   console.log("SELLER NAME:", sellerName);
+   console.log("SELLER OBJECT:", product.seller_id);
+
   const sellerLocation = product.seller_id?.farmAddress || product.district || 'Sri Lanka';
   const sellerPhone = product.seller_id?.contactNumber;
   const sellerAvatar = product.seller_id?.profileImage;
@@ -400,10 +407,12 @@ const ProductDetails = () => {
                             console.log("CONVERSATION:", response.data);
 
                             if (response.data.success) {
-                              navigate(
-                                `/chat?recipient=${sellerId}&product=${product._id}`
-                              );
-                            }
+                                const chatUrl = `/chat?recipient=${sellerId}&product=${product._id}&name=${encodeURIComponent(sellerName)}&image=${encodeURIComponent(sellerAvatar || "")}`;
+
+                                console.log("CHAT URL:", chatUrl);
+
+                                navigate(chatUrl);
+                              }
 
                           } catch (error) {
                             console.error(

@@ -1,12 +1,11 @@
 import React from "react";
-import kasunImg from "../../Assets/kasun.png";
 
 function ChatHeader({ user, isOnline }) {
   return (
     <header className="flex h-[60px] shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4">
       <div className="flex items-center gap-2">
         <img
-          src={user.image || kasunImg}
+          src={user.image || "/default-profile.png"}
           alt={user.name}
           className="h-12 w-12 rounded-full object-cover"
         />

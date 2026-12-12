@@ -8,6 +8,7 @@ import MessageList from "../../Components/Chat/MessageList";
 import MessageInput from "../../Components/Chat/MessageInput";
 import Nav from "../../Components/Nav";
 
+
 const socket = io("http://localhost:5000", {
   autoConnect: false,
   auth: { token: localStorage.getItem("token") },
@@ -18,6 +19,8 @@ const params = new URLSearchParams(window.location.search);
 // Values ​​coming from the ProductDetails page
 const recipientId = params.get("recipient");
 const productId = params.get("product");
+const recipientName = params.get("name") || "Seller";
+const recipientImage = params.get("image") || "";
 
 
 // Logged-in user's real MongoDB ID
@@ -42,9 +45,49 @@ console.log("PRODUCT:", productId);
 const [selectedUser, setSelectedUser] = useState({
   userId: recipientId,
   productId: productId,
-  name: "Seller",
+  name: recipientName,
+  image: recipientImage,
   status: "ACTIVE NEGOTIATION",
 });
+useEffect(() => {
+  const loadSelectedUser = async () => {
+    if (!currentUserId || !recipientId) return;
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/chat/conversations/${currentUserId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const data = await response.json();
+
+      if (data.success) {
+        const chatUser = data.data.find(
+          (user) => String(user.userId) === String(recipientId)
+        );
+
+        if (chatUser) {
+          setSelectedUser({
+            id: chatUser.conversationId,
+            userId: chatUser.userId,
+            name: chatUser.name || recipientName,
+            image: chatUser.image || recipientImage,
+            productId: productId || chatUser.productId,
+            status: "ACTIVE NEGOTIATION",
+          });
+        }
+      }
+    } catch (error) {
+      console.error("Failed to load selected user:", error);
+    }
+  };
+
+  loadSelectedUser();
+}, [currentUserId, recipientId, productId]);
 
   const selectedUserId = selectedUser.userId;
   const selectedProductId = selectedUser.productId || productId;

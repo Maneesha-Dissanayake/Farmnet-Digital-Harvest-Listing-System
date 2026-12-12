@@ -589,9 +589,9 @@ const getUserConversations = async (req, res) => {
           userId: otherUserId,
 
           name:
-            otherUser?.username ||
-            otherUser?.fullName ||
-            "User",
+          otherUser?.role === "seller"
+            ? otherUser?.fullName || "Seller"
+            : otherUser?.username || "Buyer",
 
           image: otherUser?.profileImage || "",
           role: otherUser?.role || "",
