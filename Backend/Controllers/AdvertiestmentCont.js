@@ -1,5 +1,4 @@
 
-const Advertiesetment = require("../Model/Advertiesetment");
 const Advertiesetment = require('../Model/Advertiesetment');
 const { deleteFromCloudinary } = require('../utils/cloudinary');
 
