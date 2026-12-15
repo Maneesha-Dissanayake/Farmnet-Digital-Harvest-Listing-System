@@ -2,6 +2,8 @@ const { protect,authorizeRoles } = require("../Middleware/authMiddleware");
 
 const express = require("express");
 
+const upload = require("../Middleware/uploadMiddleware");
+
 const {
   sendMessage,
   getMessages,
@@ -18,7 +20,7 @@ router.post("/conversation", createOrGetConversation);
 
 router.get("/conversations/:userId", getUserConversations);
 
-router.post("/send", sendMessage);
+router.post("/send", upload.single("file"), sendMessage);
 
 router.patch("/read/:conversationId", markMessagesAsRead);
 

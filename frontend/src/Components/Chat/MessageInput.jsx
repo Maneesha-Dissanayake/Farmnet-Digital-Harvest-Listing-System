@@ -6,16 +6,22 @@ function MessageInput({
   onStopTyping,
 }) {
   const [message, setMessage] = useState("");
+  const [selectedFile, setSelectedFile] = useState(null);
+  const fileInputRef = React.useRef(null);
 
   const handleSend = () => {
-    if (!message.trim()) return;
+    if (!message.trim() && !selectedFile) return;
 
-    sendMessage(message);
+    sendMessage(message, selectedFile);
 
-    // typing indicator stop
     onStopTyping();
 
     setMessage("");
+    setSelectedFile(null);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
   };
 
   const handleKeyDown = (e) => {
@@ -43,11 +49,26 @@ function MessageInput({
 
       <button
         type="button"
+        onClick={() => fileInputRef.current.click()}
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gray-300 bg-white text-lg text-gray-700"
       >
         +
       </button>
 
+      <input
+        type="file"
+        ref={fileInputRef}
+        accept="image/*,.pdf,.doc,.docx"
+        hidden
+        onChange={(e) => setSelectedFile(e.target.files[0])}
+      />
+
+      {selectedFile && (
+        <span className="text-xs text-emerald-700">
+          {selectedFile.name}
+        </span>
+      )}
+      
       <div className="flex h-10 flex-1 items-center rounded-full border border-gray-300 bg-white px-3">
 
         <input
