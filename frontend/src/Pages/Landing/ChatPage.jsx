@@ -8,6 +8,28 @@ import MessageList from "../../Components/Chat/MessageList";
 import MessageInput from "../../Components/Chat/MessageInput";
 import Nav from "../../Components/Nav";
 
+// Mark conversation messages as read
+const markConversationAsRead = async (conversationId, token) => {
+  if (!conversationId || !token) return;
+
+  try {
+    const response = await fetch(
+      `http://localhost:5000/api/chat/read/${conversationId}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    const data = await response.json();
+    console.log("Messages marked as read:", data);
+
+  } catch (error) {
+    console.error("Error marking messages as read:", error);
+  }
+};
 
 const socket = io("http://localhost:5000", {
   autoConnect: false,
@@ -118,11 +140,19 @@ useEffect(() => {
       return;
     }
     
+// If chat is currently open, mark incoming message as read
+const conversationId =
+  selectedUser.id || selectedUser.conversationId;
+
+if (conversationId) {
+  markConversationAsRead(conversationId, token);
+}
     
 const newMessage = {
   id: data._id || data.id,
   sender: "other",
   text: data.message,
+  isRead: data.isRead|| false,
   time: new Date(data.createdAt || Date.now()).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
@@ -159,6 +189,23 @@ setMessages((prevMessages) => {
   // Listener first
   socket.on("onlineUsers", handleOnlineUsers);
   socket.on("receiveMessage", handleReceiveMessage);
+    const handleMessagesSeen = (data) => {
+    if (
+      String(data.conversationId) !==
+      String(selectedUser.id || selectedUser.conversationId)
+    ) {
+      return;
+    }
+
+    setMessages((prevMessages) =>
+      prevMessages.map((msg) => ({
+        ...msg,
+        isRead: msg.sender === "me" ? true : msg.isRead,
+      }))
+    );
+  };
+
+  socket.on("messagesSeen", handleMessagesSeen);
   socket.on("typing", handleTyping);
   socket.on("stopTyping", handleStopTyping);
 
@@ -173,8 +220,9 @@ if (!socket.connected) {
     socket.off("receiveMessage", handleReceiveMessage);
     socket.off("typing", handleTyping);
     socket.off("stopTyping", handleStopTyping);
+    socket.off("messagesSeen", handleMessagesSeen);
   };
-}, [currentUserId, selectedUserId]);
+}, [currentUserId, selectedUserId,selectedUser.id, selectedUser.conversationId,token]);
     
 
   // Load messages from backend
@@ -207,6 +255,7 @@ if (!socket.connected) {
             id: msg._id,
             sender: msg.senderId === currentUserId ? "me" : "other",
             text: msg.message,
+            isRead: msg.isRead,
             time: new Date(msg.createdAt).toLocaleTimeString([], {
               hour: "2-digit",
               minute: "2-digit",
@@ -224,6 +273,22 @@ if (!socket.connected) {
 
     loadMessages();
   }, [selectedUserId, selectedProductId, currentUserId, token]);
+
+  // Automatically mark messages as read when chat opens
+  useEffect(() => {
+    const conversationId =
+      selectedUser.id || selectedUser.conversationId;
+
+    if (!conversationId || !selectedUserId) return;
+
+    markConversationAsRead(conversationId, token);
+
+    setUnreadCounts((prev) => ({
+      ...prev,
+      [selectedUserId]: 0,
+    }));
+
+  }, [selectedUser.id, selectedUser.conversationId, selectedUserId, token]);
 
   // Send message
   const sendMessage = async (message) => {
@@ -256,6 +321,7 @@ if (!socket.connected) {
           id: savedMessage._id,
           sender: "me",
           text: savedMessage.message,
+          isRead: savedMessage.isRead,
           time: new Date(savedMessage.createdAt).toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
@@ -286,7 +352,7 @@ if (!socket.connected) {
       <Nav />
 
       <div className="flex min-h-0  flex-1  w-full overflow-hidden">
-        {currentUserRole === "seller" && (
+        {(currentUserRole === "seller" || currentUserRole === "buyer") && (
           <ChatSidebar
             selectedUser={selectedUser}
             setSelectedUser={setSelectedUser}

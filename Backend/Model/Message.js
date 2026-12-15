@@ -23,6 +23,12 @@ const messageSchema = new mongoose.Schema(
         message: "Invalid receiver ID",
       },
     },
+
+    isRead: {
+      type: Boolean,
+      default: false,
+    },
+    
     message: {
       type: String,
       trim: true,

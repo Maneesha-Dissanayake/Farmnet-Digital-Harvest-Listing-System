@@ -354,6 +354,91 @@ const getMessages = async (req, res) => {
     });
   }
 };
+
+// Mark messages as read
+const markMessagesAsRead = async (req, res) => {
+  try {
+    const { conversationId } = req.params;
+    const currentUserId = getCurrentUserId(req);
+
+    if (!mongoose.Types.ObjectId.isValid(conversationId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid conversation ID",
+      });
+    }
+
+    const conversation = await Conversation.findById(conversationId);
+
+    if (!conversation) {
+      return res.status(404).json({
+        success: false,
+        message: "Conversation not found",
+      });
+    }
+
+    // Check whether current user belongs to conversation
+    if (
+      !conversation.participants.some(
+        (id) => String(id) === currentUserId
+      )
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not allowed to access this conversation",
+      });
+    }
+
+    // Mark only messages received by current user as read
+    const unreadMessages = await Message.find({
+      conversationId,
+      receiverId: currentUserId,
+      isRead: false,
+    }).select("senderId");
+
+    const result = await Message.updateMany(
+      {
+        conversationId,
+        receiverId: currentUserId,
+        isRead: false,
+      },
+      {
+        $set: { isRead: true },
+      }
+    );
+
+    // Notify message sender through Socket.IO
+    const io = req.app.get("io");
+
+    if (io && result.modifiedCount > 0) {
+      const senders = [
+        ...new Set(unreadMessages.map((msg) => String(msg.senderId))),
+      ];
+
+      senders.forEach((senderId) => {
+        io.to(senderId).emit("messagesSeen", {
+          conversationId: String(conversationId),
+          readerId: currentUserId,
+        });
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Messages marked as read",
+      modifiedCount: result.modifiedCount,
+    });
+
+  } catch (error) {
+    console.error("Mark messages as read error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+};
+
 const createOrGetConversation = async (req, res) => {
   try {
     const { buyerId, sellerId, productId } = req.body;
@@ -624,4 +709,5 @@ module.exports = {
   getMessages,
   createOrGetConversation,
   getUserConversations,
+  markMessagesAsRead,
 };

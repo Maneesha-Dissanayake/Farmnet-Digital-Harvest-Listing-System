@@ -7,6 +7,7 @@ const {
   getMessages,
   createOrGetConversation,
   getUserConversations,
+  markMessagesAsRead,
 } = require("../Controllers/chatController");
 
 const router = express.Router();
@@ -18,6 +19,8 @@ router.post("/conversation", createOrGetConversation);
 router.get("/conversations/:userId", getUserConversations);
 
 router.post("/send", sendMessage);
+
+router.patch("/read/:conversationId", markMessagesAsRead);
 
 router.get("/:user1/:user2", getMessages);
 

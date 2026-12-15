@@ -27,7 +27,24 @@ function MessageList({ messages,isTyping,typingUser }) {
                   : "border border-gray-200 bg-white text-gray-800 shadow-sm"
               }`}
             >
-              {message.text}
+              {message.messageType === "image" ? (
+                <img
+                  src={`http://localhost:5000${message.fileUrl}`}
+                  alt={message.fileName || "Chat image"}
+                  className="max-h-64 max-w-full rounded-lg object-contain"
+                />
+              ) : message.messageType === "document" ? (
+                <a
+                  href={`http://localhost:5000${message.fileUrl}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-blue-600 underline"
+                >
+                  📄 {message.fileName || "Download document"}
+                </a>
+              ) : (
+                message.text || message.message
+              )}
             </div>
 
             <span
@@ -36,7 +53,16 @@ function MessageList({ messages,isTyping,typingUser }) {
               }`}
             >
               {message.time}
-              {isMe && " ✓✓"}
+
+              {isMe && (
+                <span
+                  className={`ml-1 font-semibold ${
+                    message.isRead ? "text-blue-500" : "text-gray-400"
+                  }`}
+                >
+                  {message.isRead ? "✓✓" : "✓"}
+                </span>
+              )}
             </span>
           </div>
         );
