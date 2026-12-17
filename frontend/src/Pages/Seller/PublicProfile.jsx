@@ -89,6 +89,10 @@ function PublicProfile() {
       alert('Please log in to submit a review.');
       return;
     }
+    if (!id) {
+      alert('Seller ID is missing from the URL. Please open a valid seller profile link.');
+      return;
+    }
 
     setSubmittingReview(true);
     try {
@@ -232,7 +236,9 @@ function PublicProfile() {
                   Most Recent
                 </span>
               </div>
-
+            {loading && (
+              <p className="text-xs text-slate-500">Loading reviews...</p>
+            )}
               {/* Mapped list of review items */}
               <div className="space-y-6 divide-y divide-slate-100">
                 {seller?.reviews && seller.reviews.map((rev, index) => (

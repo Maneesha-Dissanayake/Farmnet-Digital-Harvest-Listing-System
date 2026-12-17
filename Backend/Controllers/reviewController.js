@@ -1,41 +1,92 @@
 const Review = require('../Model/Review');
 
 // Create a new seller review
+// POST /api/reviews
 const createReview = async (req, res) => {
   try {
-    const { sellerId, rating, comment } = req.body;
-    
-    // Gets user ID from auth middleware or request body
-    const userId = req.user ? req.user.id : req.body.userId; 
+    const { sellerId, rating, comment, userId, badge } = req.body;
 
-    // Validates required review fields
-    if (!sellerId || !rating || !comment) {
-      return res.status(400).json({ message: 'Please provide sellerId, rating, and comment.' });
+    // Checks token user first, then request body userId
+    const finalUserId =
+      (req.user && (req.user.id || req.user._id)) || userId || null;
+
+    if (!sellerId || rating === undefined || !comment) {
+      return res
+        .status(400)
+        .json({ message: 'Please provide sellerId, rating, and comment.' });
     }
 
-    // Creates new review instance
+    const numericRating = Number(rating);
+    if (Number.isNaN(numericRating) || numericRating < 1 || numericRating > 5) {
+      return res
+        .status(400)
+        .json({ message: 'Rating must be a number between 1 and 5.' });
+    }
+
+    if (!finalUserId) {
+      return res
+        .status(401)
+        .json({ message: 'Authentication required. Please log in as a buyer.' });
+    }
+
     const newReview = new Review({
       sellerId,
-      userId,
-      rating,
-      comment
+      userId: finalUserId,
+      rating: numericRating,
+      comment: comment.trim(),
+      badge: badge || 'Verified Purchase',
     });
 
-    // Saves review to database
     const savedReview = await newReview.save();
-    
-    // Sends success response
-    res.status(201).json({
+    await savedReview.populate('userId', 'username fullName');
+
+    return res.status(201).json({
       message: 'Review added successfully!',
-      review: savedReview
+      review: savedReview,
     });
   } catch (err) {
-    // Handles server errors
     console.error('Error saving review:', err.message);
-    res.status(500).json({ message: 'Server error while saving review.' });
+    return res.status(500).json({ message: `Server error: ${err.message}` });
+  }
+};
+
+// Get all reviews for a specific seller
+// GET /api/reviews/:sellerId
+const getSellerReviews = async (req, res) => {
+  try {
+    const { sellerId } = req.params;
+
+    if (!sellerId) {
+      return res.status(400).json({ message: 'Seller ID is required.' });
+    }
+
+    const reviews = await Review.find({ sellerId })
+      .populate('userId', 'username fullName')
+      .sort({ createdAt: -1 });
+
+    const reviewCount = reviews.length;
+    const averageRating =
+      reviewCount > 0
+        ? Number(
+            (
+              reviews.reduce((sum, item) => sum + Number(item.rating || 0), 0) /
+              reviewCount
+            ).toFixed(1)
+          )
+        : 0;
+
+    return res.status(200).json({
+      reviews,
+      reviewCount,
+      averageRating,
+    });
+  } catch (err) {
+    console.error('Error fetching seller reviews:', err.message);
+    return res.status(500).json({ message: `Server error: ${err.message}` });
   }
 };
 
 module.exports = {
-  createReview
+  createReview,
+  getSellerReviews,
 };
