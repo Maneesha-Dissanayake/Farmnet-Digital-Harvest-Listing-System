@@ -30,13 +30,13 @@ function MessageList({ messages,isTyping,typingUser }) {
               
             {message.fileUrl && message.messageType === "image" ? (
               <img
-                src={`http://localhost:5000${message.fileUrl}`}
+                src={message.fileUrl}
                 alt={message.fileName || "Chat image"}
                 className="max-h-64 max-w-full rounded-lg object-contain"
               />
             ) : message.fileUrl && message.messageType === "document" ? (
               <a
-                href={`http://localhost:5000${message.fileUrl}`}
+                href={message.fileUrl}
                 target="_blank"
                 rel="noreferrer"
                 download={message.fileName}

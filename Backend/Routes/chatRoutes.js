@@ -2,7 +2,7 @@ const { protect,authorizeRoles } = require("../Middleware/authMiddleware");
 
 const express = require("express");
 
-const upload = require("../Middleware/uploadMiddleware");
+const upload = require("../Middleware/chatUploadMiddleware");
 
 const {
   sendMessage,
