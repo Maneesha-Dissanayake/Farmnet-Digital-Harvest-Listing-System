@@ -79,9 +79,8 @@ const sendMessage = async (req, res) => {
         ? "image"
         : "document";
 
-      const fileUrl = file ? `/uploads/${file.filename}` : "";
+      const fileUrl = file ? file.path : "";
       const fileName = file ? file.originalname : "";
-
 
     if (!mongoose.Types.ObjectId.isValid(receiverId)) {
       return res.status(400).json({
