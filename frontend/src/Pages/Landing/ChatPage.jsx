@@ -152,7 +152,11 @@ const newMessage = {
   id: data._id || data.id,
   sender: "other",
   text: data.message,
-  isRead: data.isRead|| false,
+  message: data.message,
+  messageType: data.messageType,
+  fileUrl: data.fileUrl,
+  fileName: data.fileName,
+  isRead: data.isRead || false,
   time: new Date(data.createdAt || Date.now()).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
@@ -252,15 +256,19 @@ if (!socket.connected) {
 
         if (data.success) {
           const formattedMessages = data.data.map((msg) => ({
-            id: msg._id,
-            sender: msg.senderId === currentUserId ? "me" : "other",
-            text: msg.message,
-            isRead: msg.isRead,
-            time: new Date(msg.createdAt).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
-          }));
+          id: msg._id,
+          sender: msg.senderId === currentUserId ? "me" : "other",
+          text: msg.message,
+          message: msg.message,
+          messageType: msg.messageType,
+          fileUrl: msg.fileUrl,
+          fileName: msg.fileName,
+          isRead: msg.isRead,
+          time: new Date(msg.createdAt).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        }));
 
           console.log("Formatted messages:", formattedMessages);
 
@@ -291,24 +299,28 @@ if (!socket.connected) {
   }, [selectedUser.id, selectedUser.conversationId, selectedUserId, token]);
 
   // Send message
-  const sendMessage = async (message) => {
+  const sendMessage = async (message, selectedFile) => {
     try {
+      const formData = new FormData();
+
+      formData.append("receiverId", selectedUserId);
+      formData.append("message", message);
+      formData.append("productId", selectedProductId || "");
+
+      if (selectedFile) {
+        formData.append("file", selectedFile);
+      }
+
       const response = await fetch(
         "http://localhost:5000/api/chat/send",
         {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({
-            senderId: currentUserId,
-            receiverId: selectedUserId,
-            message: message,
-            productId: selectedProductId, // Include the productId in the request body
-          }),
-        }
-      );
+          body: formData,
+           }
+          );
 
       const data = await response.json();
 
@@ -321,6 +333,10 @@ if (!socket.connected) {
           id: savedMessage._id,
           sender: "me",
           text: savedMessage.message,
+          message: savedMessage.message,
+          messageType: savedMessage.messageType,
+          fileUrl: savedMessage.fileUrl,
+          fileName: savedMessage.fileName,
           isRead: savedMessage.isRead,
           time: new Date(savedMessage.createdAt).toLocaleTimeString([], {
             hour: "2-digit",

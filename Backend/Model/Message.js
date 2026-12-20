@@ -28,11 +28,27 @@ const messageSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+
+    messageType: {
+      type: String,
+      enum: ["text", "image", "document"],
+      default: "text",
+    },
+
+    fileUrl: {
+      type: String,
+      default: "",
+    },
+
+    fileName: {
+      type: String,
+      default: "",
+    },
     
     message: {
       type: String,
       trim: true,
-      required: true,
+      default: "",
       maxlength: 1000,
     },
     text: {

@@ -54,19 +54,15 @@ const sendMessage = async (req, res) => {
         });
       }
 
-      if (typeof message !== "string") {
+      const file = req.file;
+
+      const cleanMessage =
+        typeof message === "string" ? message.trim() : "";
+
+      if (!cleanMessage && !file) {
         return res.status(400).json({
           success: false,
-          message: "Message must be a string",
-        });
-      }
-      const cleanMessage = message.trim();
-
-
-      if (!cleanMessage) {
-        return res.status(400).json({
-          success: false,
-          message: "Message cannot be empty",
+          message: "Message or file is required",
         });
       }
 
@@ -76,6 +72,15 @@ const sendMessage = async (req, res) => {
           message: "Message cannot exceed 1000 characters",
         });
       }
+
+      const messageType = !file
+        ? "text"
+        : file.mimetype.startsWith("image/")
+        ? "image"
+        : "document";
+
+      const fileUrl = file ? `/uploads/${file.filename}` : "";
+      const fileName = file ? file.originalname : "";
 
 
     if (!mongoose.Types.ObjectId.isValid(receiverId)) {
@@ -233,10 +238,15 @@ if (productId) {
       receiverId,
       message: cleanMessage,
       text: cleanMessage,
+      messageType,
+      fileUrl,
+      fileName,
     });
 
     const savedMessage = await newMessage.save();
-    conversation.lastMessageText = cleanMessage;
+    conversation.lastMessageText =
+    cleanMessage || (messageType === "image" ? "Photo" : fileName);
+    
     await conversation.save();
      // Emit message after saving
     const io = req.app.get("io");
