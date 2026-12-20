@@ -127,7 +127,12 @@ const ProductDetails = () => {
 
   // Check ownership and admin roles
   const sellerId = product.seller_id?._id || product.seller_id;
-  const isOwner = Boolean(currentUserId && 
+
+  console.log("PRODUCT DATA:", product);
+  console.log("PRODUCT SELLER DATA:", product.seller_id);
+  console.log("SELLER ID:", sellerId);
+  const isOwner = Boolean(
+    currentUserId && 
     sellerId && 
     currentUserId === sellerId && 
     currentUserRole === 'seller');
@@ -142,7 +147,14 @@ const ProductDetails = () => {
     ? new Date(product.harvestDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     : 'Available Now';
 
-  const sellerName = product.seller_id?.fullName || 'Verified Cultivator';
+  const sellerName = product.seller_id?.fullName ||
+    product.seller_id?.username ||
+    product.seller_id?.name ||
+   'Verified Cultivator';
+
+   console.log("SELLER NAME:", sellerName);
+   console.log("SELLER OBJECT:", product.seller_id);
+
   const sellerLocation = product.seller_id?.farmAddress || product.district || 'Sri Lanka';
   const sellerPhone = product.seller_id?.contactNumber;
   const sellerAvatar = product.seller_id?.profileImage;
@@ -400,14 +412,54 @@ const ProductDetails = () => {
 
                   <button
                     type="button"
-                    onClick={() => {
-                      const token = localStorage.getItem('token');
-                      if (!token) {
-                        navigate('/login', { state: { from: `/listings/${product._id}` } });
-                      } else {
-                        navigate(`/chat?recipient=${sellerId || ''}&product=${product._id}`);
-                      }
-                    }}
+                    onClick={async () => {
+                          console.log("CHAT BUTTON CLICKED!");
+                          const token = localStorage.getItem('token');
+
+                          if (!token) {
+                            navigate('/login', {
+                              state: { from: `/listings/${product._id}` }
+                            });
+                            return;
+                          }
+
+                          if (!currentUserId || !sellerId) {
+                            console.log("Current User ID:", currentUserId);
+                            console.log("Seller ID:", sellerId);
+                            alert("User ID or Seller ID is missing!");
+                            return;
+                          }
+
+                          try {
+                            const response = await axios.post(
+                              'http://localhost:5000/api/chat/conversation',
+                              {
+                                buyerId: currentUserId,
+                                sellerId: sellerId,
+                                productId: product._id
+                              },
+                              {headers: {
+                                    Authorization: `Bearer ${token}`
+                                  }}
+                                );
+
+                            console.log("CONVERSATION:", response.data);
+
+                            if (response.data.success) {
+                                const chatUrl = `/chat?recipient=${sellerId}&product=${product._id}&name=${encodeURIComponent(sellerName)}&image=${encodeURIComponent(sellerAvatar || "")}`;
+
+                                console.log("CHAT URL:", chatUrl);
+
+                                navigate(chatUrl);
+                              }
+
+                          } catch (error) {
+                            console.error(
+                              "Failed to create conversation:",
+                              error.response?.data || error
+                            );
+                          }
+                        }}
                     className="relative w-full py-4 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-base font-bold shadow-xl shadow-emerald-900/30 transition-all duration-200 flex items-center justify-center gap-2.5 cursor-pointer active:scale-[0.98] overflow-hidden group"
                   >
                     <span className="absolute top-0 left-0 w-1/3 h-full bg-gradient-to-r from-transparent via-white/25 to-transparent skew-x-[-25deg] pointer-events-none animate-[shimmer_2.5s_infinite]"></span>
