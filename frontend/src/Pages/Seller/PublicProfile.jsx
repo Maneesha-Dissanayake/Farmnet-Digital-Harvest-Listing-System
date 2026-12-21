@@ -4,7 +4,7 @@ import Nav from '../../Components/Nav';
 import Footer from '../Landing/Components/Footer';
 import pubsellerimage from '../../Assets/pubsellerimage.png';
 
-function PublicProfile() {
+function PublicProfile({ showNav = true }) {
   // Extracts seller ID from URL parameters
   const { id } = useParams();
 
@@ -147,7 +147,7 @@ function PublicProfile() {
     // Public profile page container
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 relative">
       {/* Navigation Bar */}
-      <Nav />
+      {showNav && <Nav />}
 
       {/* Scenic Banner Image */}
       <div className="w-full h-64 md:h-80 overflow-hidden relative shadow-inner bg-slate-200">

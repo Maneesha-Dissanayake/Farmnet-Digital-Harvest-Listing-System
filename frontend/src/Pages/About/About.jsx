@@ -2,11 +2,11 @@ import React from 'react';
 import Nav from '../../Components/Nav';
 import Footer from '../Landing/Components/Footer';
 
-function About() {
+function About({ showNav = true }) {
   return (
     <div className="min-h-screen bg-white font-sans text-slate-900">
       {/* Navigation Bar */}
-      <Nav />
+      {showNav && <Nav />}
 
       {/* Main Content Container */}
       <main className="max-w-6xl mx-auto px-6 py-12 space-y-16">
