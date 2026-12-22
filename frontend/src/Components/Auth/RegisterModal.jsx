@@ -23,11 +23,13 @@ export default function Register() {
     nicNumber: '',
     farmAddress: '',
     sellerPassword: '',
+    sellerConfirmPassword: '',
     // Buyer fields
     username: '',
     buyerEmail: '',
     buyerContact: '',
     buyerPassword: '',
+    buyerConfirmPassword: '',
     profileImage: null,
   });
 
@@ -51,13 +53,25 @@ export default function Register() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage('');
+
+    // Validate password confirmation for the active role
+    if (role === 'seller' && formData.sellerPassword !== formData.sellerConfirmPassword) {
+      setErrorMessage('Passwords do not match.');
+      return;
+    }
+    if (role === 'buyer' && formData.buyerPassword !== formData.buyerConfirmPassword) {
+      setErrorMessage('Passwords do not match.');
+      return;
+    }
+
     setLoading(true);
 
     try {
-      // payload matching 
+      // Exclude confirm password fields from the backend payload
+      const { sellerConfirmPassword, buyerConfirmPassword, ...cleanFormData } = formData;
       const payload = {
         role,
-        ...formData,
+        ...cleanFormData,
       };
 
       // Send request to backend
@@ -86,6 +100,11 @@ export default function Register() {
       setLoading(false);
     }
   };
+  
+  const sellerMismatch =
+    formData.sellerConfirmPassword && formData.sellerPassword !== formData.sellerConfirmPassword;
+  const buyerMismatch =
+    formData.buyerConfirmPassword && formData.buyerPassword !== formData.buyerConfirmPassword;
 
   return (
     <div className="relative min-h-screen flex items-center justify-center p-4 overflow-hidden bg-slate-900">
@@ -259,18 +278,37 @@ export default function Register() {
                       required
                     />
                   </div>
-
-                  <div>
-                    <label className="block text-[11px] font-medium text-gray-600 mb-0.5">Password</label>
-                    <input
-                      type="password"
-                      name="sellerPassword"
-                      value={formData.sellerPassword}
-                      onChange={handleInputChange}
-                      className="w-full px-3 py-1.5 text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#006948] focus:border-[#006948]"
-                      required
-                    />
-                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-medium text-gray-600 mb-0.5">Password</label>
+                      <input
+                        type="password"
+                        name="sellerPassword"
+                        value={formData.sellerPassword}
+                        onChange={handleInputChange}
+                        className="w-full px-3 py-1.5 text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#006948] focus:border-[#006948]"
+                        required
+                      />  
+                    </div>
+                    <div>
+                        <label className="block text-[11px] font-medium text-gray-600 mb-0.5">Confirm Password</label>
+                        <input
+                          type="password"
+                          name="sellerConfirmPassword"
+                          value={formData.sellerConfirmPassword}
+                          onChange={handleInputChange}
+                          className={`w-full px-3 py-1.5 text-xs bg-white border rounded-lg focus:outline-none focus:ring-1 ${
+                            sellerMismatch
+                              ? 'border-red-400 focus:ring-red-500 focus:border-red-500'
+                              : 'border-gray-300 focus:ring-[#006948] focus:border-[#006948]'
+                          }`}
+                          required
+                        />
+                      </div>
+                    </div>
+                  {sellerMismatch && (
+                    <p className="text-[10px] text-red-500 -mt-1">Passwords do not match</p>
+                  )}
                 </>
               ) : (
                 <>
@@ -321,6 +359,25 @@ export default function Register() {
                       required
                     />
                   </div>
+                  <div>
+                      <label className="block text-[11px] font-medium text-gray-600 mb-0.5">Confirm Password</label>
+                      <input
+                        type="password"
+                        name="buyerConfirmPassword"
+                        value={formData.buyerConfirmPassword}
+                        onChange={handleInputChange}
+                        className={`w-full px-3 py-1.5 text-xs bg-white border rounded-lg focus:outline-none focus:ring-1 ${
+                          buyerMismatch
+                            ? 'border-red-400 focus:ring-red-500 focus:border-red-500'
+                            : 'border-gray-300 focus:ring-[#006948] focus:border-[#006948]'
+                        }`}
+                        required
+                      />
+                    </div>
+                  
+                  {buyerMismatch && (
+                    <p className="text-[10px] text-red-500 -mt-1">Passwords do not match</p>
+                  )}
                 </>
               )}
             </div>
