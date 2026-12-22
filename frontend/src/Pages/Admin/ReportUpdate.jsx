@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Sidebar from './Components/AdminSidebar';
 import AdminGlobalSearch, { AdminNotificationBell } from './Components/AdminGlobalSearch';
-import {Flag, CheckCircle, Eye, Ban, Trash2 } from 'lucide-react';
+import { Flag, CheckCircle, Eye, Ban, Trash2 } from 'lucide-react';
 
 const API_BASE_URL = 'http://localhost:5000';
 
@@ -57,6 +57,8 @@ const ReportUpdate = () => {
 
       if (res.ok) {
         fetchReports();
+        // Trigger immediate badge refresh in AdminNotificationBell
+        window.dispatchEvent(new Event('admin-reports-updated'));
       } else {
         const err = await res.json().catch(() => ({}));
         alert(err.message || 'Failed to update report');
@@ -109,8 +111,8 @@ const ReportUpdate = () => {
             <AdminGlobalSearch
               placeholder="Global search..."
               onSearchChange={setSearchTerm}
-            />            
-            <AdminNotificationBell />         
+            />
+            <AdminNotificationBell />
           </div>
         </header>
 
