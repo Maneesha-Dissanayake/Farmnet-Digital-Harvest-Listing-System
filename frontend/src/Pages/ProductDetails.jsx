@@ -1,30 +1,30 @@
-import React, { useState, useEffect } from 'react'; 
-import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'; //get information,useloc- get current location,
+import React, { useState, useEffect } from 'react';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
-import { 
-  FiMapPin, 
-  FiMessageSquare, 
-  FiAlertCircle, 
-  FiCheckCircle, 
-  FiChevronRight, 
-  FiBox, 
-  FiAward, 
+import {
+  FiMapPin,
+  FiMessageSquare,
+  FiAlertCircle,
+  FiCheckCircle,
+  FiChevronRight,
+  FiBox,
+  FiAward,
   FiArrowLeft,
   FiPhone
 } from 'react-icons/fi';
 import Nav from '../Components/Nav';
 import Swal from 'sweetalert2';
 import Sidebar from './Seller/Components/Sidebar';
-import AdminSidebar from './Admin/Components/AdminSidebar'; 
+import AdminSidebar from './Admin/Components/AdminSidebar';
 
 const ProductDetails = () => {
-  const { id } = useParams(); //get id from url
+  const { id } = useParams();
   const navigate = useNavigate();
-  const location = useLocation(); 
+  const location = useLocation();
 
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [selectedImage, setSelectedImage] = useState(''); // For main image display
+  const [selectedImage, setSelectedImage] = useState('');
   const [currentUserId, setCurrentUserId] = useState(null);
   const [currentUserRole, setCurrentUserRole] = useState(null);
 
@@ -35,9 +35,9 @@ const ProductDetails = () => {
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (!token) {
-      navigate('/login', { 
-        state: { from: `/listings/${id}` }, 
-        replace: true 
+      navigate('/login', {
+        state: { from: `/listings/${id}` },
+        replace: true
       });
       return;
     }
@@ -47,11 +47,11 @@ const ProductDetails = () => {
       setCurrentUserId(payload.id || payload._id);
       setCurrentUserRole(payload.role);
 
-      // Only allow buyers or sellers
+      // Only allow buyers, sellers, or admins
       if (payload.role !== 'buyer' && payload.role !== 'seller' && payload.role !== 'admin') {
-        navigate('/login', { 
-          state: { from: `/listings/${id}` }, 
-          replace: true 
+        navigate('/login', {
+          state: { from: `/listings/${id}` },
+          replace: true
         });
       }
     } catch (err) {
@@ -72,11 +72,11 @@ const ProductDetails = () => {
           res = await axios.get(`http://localhost:5000/api/advertisements/${id}`);
         }
 
-        if (res.data?.success && res.data?.advertisement) { //check if response has advertisement data
+        if (res.data?.success && res.data?.advertisement) {
           const ad = res.data.advertisement;
-          setProduct(ad); //store advertisetment
-          if (Array.isArray(ad.images) && ad.images.length > 0) { 
-            setSelectedImage(ad.images[0]); //first image as main display
+          setProduct(ad);
+          if (Array.isArray(ad.images) && ad.images.length > 0) {
+            setSelectedImage(ad.images[0]);
           }
         }
       } catch (error) {
@@ -99,7 +99,7 @@ const ProductDetails = () => {
         </header>
         <div className="flex-1 flex flex-col items-center justify-center py-24">
           <div className="w-12 h-12 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mb-4"></div>
-          <p className="text-sm font-semibold text-gray-600">Loading harvest details...</p> {/* Loading indicator */}
+          <p className="text-sm font-semibold text-gray-600">Loading harvest details...</p>
         </div>
       </div>
     );
@@ -114,8 +114,8 @@ const ProductDetails = () => {
         <div className="flex-1 flex flex-col items-center justify-center text-center px-4 py-24">
           <h2 className="text-2xl font-bold text-gray-900 mb-2">Listing Not Found</h2>
           <p className="text-sm text-gray-500 mb-6">This harvest item is no longer active or available.</p>
-          <button 
-            onClick={() => navigate('/products')} 
+          <button
+            onClick={() => navigate('/products')}
             className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-xl shadow-xs transition cursor-pointer"
           >
             Back to Products
@@ -126,34 +126,45 @@ const ProductDetails = () => {
   }
 
   // Check ownership and admin roles
-  const sellerId = product.seller_id?._id || product.seller_id;
-  const isOwner = Boolean(currentUserId && 
-    sellerId && 
-    currentUserId === sellerId && 
-    currentUserRole === 'seller');
+  const sellerObj = product.seller_id && typeof product.seller_id === 'object' ? product.seller_id : null;
+  const sellerId = sellerObj?._id || product.seller_id;
+  const isOwner = Boolean(
+    currentUserId &&
+    sellerId &&
+    String(currentUserId) === String(sellerId) &&
+    currentUserRole === 'seller'
+  );
   const isAdmin = currentUserRole === 'admin';
   const hasSidebar = isOwner || isAdmin;
 
   // Process images and metadata
-  const displayImages = (product.images || []).slice(0, 5); //show max 5 images 
-  const activeMainImage = selectedImage || displayImages[0] || 'https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?auto=format&fit=crop&w=800&q=80';
-  
-  const formattedDate = product.harvestDate 
+  const displayImages = (product.images || []).slice(0, 5);
+  const activeMainImage =
+    selectedImage ||
+    displayImages[0] ||
+    'https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?auto=format&fit=crop&w=800&q=80';
+
+  const formattedDate = product.harvestDate
     ? new Date(product.harvestDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     : 'Available Now';
 
-  const sellerName = product.seller_id?.fullName || 'Verified Cultivator';
-  const sellerLocation = product.seller_id?.farmAddress || product.district || 'Sri Lanka';
-  const sellerPhone = product.seller_id?.contactNumber;
-  const sellerAvatar = product.seller_id?.profileImage;
+  // Safe fallbacks supporting both User schema naming conventions
+  const sellerName = sellerObj?.fullName || sellerObj?.username || sellerObj?.email || 'Verified Cultivator';
+  const sellerLocation = sellerObj?.farmAddress || sellerObj?.district || product.district || 'Sri Lanka';
+  const sellerPhone = sellerObj?.contactNumber || sellerObj?.phone || '';
+  const sellerAvatar = sellerObj?.profileImage || sellerObj?.avatar || '';
 
   return (
-    <div className={`min-h-screen flex ${hasSidebar ? 'flex-row bg-gray-50' : 'flex-col bg-white'} w-full overflow-x-hidden font-sans`}>
+    <div className={`flex w-full font-sans ${hasSidebar ? 'h-screen overflow-hidden flex-row bg-gray-50' : 'min-h-screen overflow-x-hidden flex-col bg-white'}`}>
       {/* Dynamic Navigation Shell */}
       {isAdmin ? (
-        <AdminSidebar />
+        <div className="h-screen shrink-0 sticky top-0 overflow-y-auto">
+          <AdminSidebar />
+        </div>
       ) : isOwner ? (
-        <Sidebar />
+        <div className="h-screen shrink-0 sticky top-0 overflow-y-auto">
+          <Sidebar />
+        </div>
       ) : (
         <header className="w-full">
           <Nav />
@@ -161,12 +172,15 @@ const ProductDetails = () => {
       )}
 
       {/* Main Container */}
-      <main className={`flex-1 w-full ${hasSidebar ? 'p-6 sm:p-8 lg:p-10' : 'px-4 sm:px-8 lg:px-12 2xl:px-16 py-6 sm:py-8'}`}>
-        
+      <main className={`flex-1 w-full ${hasSidebar ? 'h-screen overflow-y-auto overflow-x-hidden min-w-0 p-6 sm:p-8 lg:p-10' : 'px-4 sm:px-8 lg:px-12 2xl:px-16 py-6 sm:py-8'}`}>
         {/* Dynamic Breadcrumb */}
         <div className="flex items-center justify-between mb-6 sm:mb-8">
           <nav className="flex items-center space-x-2 text-xs sm:text-sm font-medium text-gray-500">
-            {isOwner ? (
+            {isAdmin ? (
+              <Link to="/admin/ads" className="hover:text-emerald-700 transition flex items-center gap-1 font-semibold">
+                <FiArrowLeft className="text-sm" /> Ad Moderation
+              </Link>
+            ) : isOwner ? (
               <Link to="/dashboard" className="hover:text-emerald-700 transition flex items-center gap-1 font-semibold">
                 <FiArrowLeft className="text-sm" /> Dashboard
               </Link>
@@ -180,7 +194,7 @@ const ProductDetails = () => {
 
             {(cameFromCategory || product.category) && (
               <>
-                <Link 
+                <Link
                   to={`/products?category=${encodeURIComponent(cameFromCategory || product.category)}`}
                   className="hover:text-emerald-700 transition"
                 >
@@ -204,27 +218,25 @@ const ProductDetails = () => {
               Seller Dashboard View
             </span>
           ) : null}
-
         </div>
 
         {/* Product Showcase: 7:5 Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-10 items-start mb-14 sm:mb-18">
-          
           {/* Left Column: Proportional, Uncropped Image Frame */}
           <div className="lg:col-span-7 space-y-4">
             <div className="relative w-full h-[380px] sm:h-[440px] rounded-2xl overflow-hidden bg-slate-900/[0.03] border border-gray-200/90 shadow-xs flex items-center justify-center p-3">
               {/* Ambient blurred backdrop fill */}
-              <img 
-                src={activeMainImage} 
-                alt="" 
+              <img
+                src={activeMainImage}
+                alt=""
                 aria-hidden="true"
-                className="absolute inset-0 w-full h-full object-cover blur-xl opacity-20 scale-110 pointer-events-none" 
+                className="absolute inset-0 w-full h-full object-cover blur-xl opacity-20 scale-110 pointer-events-none"
               />
-              
+
               {/* Uncropped main photo */}
-              <img 
-                src={activeMainImage} 
-                alt={product.title} 
+              <img
+                src={activeMainImage}
+                alt={product.title}
                 className="relative z-10 max-h-full max-w-full object-contain rounded-xl drop-shadow-sm transition-all duration-300"
               />
 
@@ -240,7 +252,7 @@ const ProductDetails = () => {
             {/* Thumbnails Row */}
             {displayImages.length > 1 && (
               <div className="w-full grid grid-cols-5 gap-3">
-                {displayImages.map((img, idx) => {//map through images to create thumbnails
+                {displayImages.map((img, idx) => {
                   const isActive = activeMainImage === img;
                   return (
                     <button
@@ -248,8 +260,8 @@ const ProductDetails = () => {
                       type="button"
                       onClick={() => setSelectedImage(img)}
                       className={`aspect-square rounded-xl overflow-hidden border-2 transition-all cursor-pointer p-0.5 bg-gray-50 ${
-                        isActive 
-                          ? 'border-emerald-600 scale-[1.03] shadow-xs' 
+                        isActive
+                          ? 'border-emerald-600 scale-[1.03] shadow-xs'
                           : 'border-gray-200 hover:border-emerald-300 opacity-80 hover:opacity-100'
                       }`}
                     >
@@ -261,7 +273,7 @@ const ProductDetails = () => {
             )}
           </div>
 
-          {/* Right Column: Title, Pricing, Seller Card, Animated Chat */}
+          {/* Right Column: Title, Pricing, Seller Card, Action Controls */}
           <div className="lg:col-span-5 space-y-5">
             <div>
               <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
@@ -311,10 +323,10 @@ const ProductDetails = () => {
             </div>
 
             {/* Interactive Cultivator Card */}
-            <div 
+            <div
               onClick={() => {
-                if (product.seller_id?._id) {
-                  navigate(`/seller-profile/${product.seller_id._id}`);
+                if (sellerId) {
+                  navigate(`/seller-profile/${sellerId}`);
                 } else {
                   navigate('/seller-profile');
                 }
@@ -329,7 +341,7 @@ const ProductDetails = () => {
                     <span>{sellerName.charAt(0) || 'V'}</span>
                   )}
                 </div>
-                
+
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-1.5">
                     <h3 className="text-base sm:text-lg font-black text-gray-900 group-hover:text-emerald-800 transition truncate">
@@ -337,7 +349,7 @@ const ProductDetails = () => {
                     </h3>
                     <FiCheckCircle className="text-emerald-600 text-base shrink-0 group-hover:scale-110 transition-transform" />
                   </div>
-                  
+
                   <p className="text-xs sm:text-sm text-gray-500 font-medium truncate">
                     Farm: {sellerLocation}
                   </p>
@@ -362,10 +374,16 @@ const ProductDetails = () => {
                   type="button"
                   onClick={async () => {
                     try {
-                      await axios.put(`http://localhost:5000/api/admin/ads/${product._id}/approve`, {}, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
-                      Swal.fire('Approved!', 'The ad is now live.', 'success');
-                      navigate('/admin/moderation'); // Adjust to your actual admin route
-                    } catch(err) { Swal.fire('Error', 'Could not approve.', 'error'); }
+                      await axios.put(
+                        `http://localhost:5000/api/admin/ads/${product._id}/approve`,
+                        {},
+                        { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
+                      );
+                      await Swal.fire('Approved!', 'The ad is now live.', 'success');
+                      navigate('/admin/ads');
+                    } catch (err) {
+                      Swal.fire('Error', err.response?.data?.message || 'Could not approve.', 'error');
+                    }
                   }}
                   className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-md transition-all cursor-pointer"
                 >
@@ -374,11 +392,28 @@ const ProductDetails = () => {
                 <button
                   type="button"
                   onClick={async () => {
+                    const confirm = await Swal.fire({
+                      title: 'Reject Advertisement?',
+                      text: 'Are you sure you want to reject this listing?',
+                      icon: 'warning',
+                      showCancelButton: true,
+                      confirmButtonColor: '#dc2626',
+                      cancelButtonColor: '#6b7280',
+                      confirmButtonText: 'Yes, Reject'
+                    });
+                    if (!confirm.isConfirmed) return;
+
                     try {
-                      await axios.put(`http://localhost:5000/api/admin/ads/${product._id}/reject`, {}, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
-                      Swal.fire('Rejected', 'The ad was removed.', 'info');
-                      navigate('/admin/moderation'); 
-                    } catch(err) { Swal.fire('Error', 'Could not reject.', 'error'); }
+                      await axios.put(
+                        `http://localhost:5000/api/admin/ads/${product._id}/reject`,
+                        {},
+                        { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
+                      );
+                      await Swal.fire('Rejected', 'The ad has been rejected.', 'info');
+                      navigate('/admin/ads');
+                    } catch (err) {
+                      Swal.fire('Error', err.response?.data?.message || 'Could not reject.', 'error');
+                    }
                   }}
                   className="w-full py-3.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-sm font-bold transition-all cursor-pointer"
                 >
@@ -417,8 +452,8 @@ const ProductDetails = () => {
                 </div>
 
                 <div className="text-center pt-1">
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     onClick={() => alert('Listing reported for moderation review.')}
                     className="inline-flex items-center text-xs font-medium text-gray-400 hover:text-gray-600 transition cursor-pointer"
                   >
@@ -428,7 +463,6 @@ const ProductDetails = () => {
                 </div>
               </>
             )}
-
           </div>
         </div>
 
@@ -483,10 +517,9 @@ const ProductDetails = () => {
             </div>
           </div>
         </section>
-
       </main>
 
-      {/* Looping Light Sweep Keyframes  used for chhat*/}
+      {/* Looping Light Sweep Keyframes used for chat */}
       <style>{`
         @keyframes shimmer {
           0% {
