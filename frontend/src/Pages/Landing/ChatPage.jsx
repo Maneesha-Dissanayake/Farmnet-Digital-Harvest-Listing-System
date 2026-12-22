@@ -193,6 +193,23 @@ setMessages((prevMessages) => {
   // Listener first
   socket.on("onlineUsers", handleOnlineUsers);
   socket.on("receiveMessage", handleReceiveMessage);
+  // Handle deleted messages
+  const handleMessageDeleted = (data) => {
+    if (
+      String(data.conversationId) !==
+      String(selectedUser.id || selectedUser.conversationId)
+    ) {
+      return;
+    }
+
+    setMessages((prevMessages) =>
+      prevMessages.filter(
+        (msg) => String(msg.id) !== String(data.messageId)
+      )
+    );
+  };
+
+  socket.on("messageDeleted", handleMessageDeleted);
     const handleMessagesSeen = (data) => {
     if (
       String(data.conversationId) !==
@@ -225,6 +242,8 @@ if (!socket.connected) {
     socket.off("typing", handleTyping);
     socket.off("stopTyping", handleStopTyping);
     socket.off("messagesSeen", handleMessagesSeen);
+    socket.off("messageDeleted", handleMessageDeleted);
+
   };
 }, [currentUserId, selectedUserId,selectedUser.id, selectedUser.conversationId,token]);
     
@@ -363,6 +382,40 @@ if (!socket.connected) {
     }
   };
 
+    // Delete Message
+  const deleteMessage = async (messageId, deleteType) => {
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/chat/message/${messageId}`,
+        {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ deleteType }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (data.success) {
+        if (deleteType === "me" || deleteType === "everyone") {
+          setMessages((prevMessages) =>
+            prevMessages.filter(
+              (msg) => String(msg.id) !== String(messageId)
+            )
+          );
+        }
+      } else {
+        alert(data.message || "Failed to delete message");
+      }
+    } catch (error) {
+      console.error("Delete message error:", error);
+      alert("Failed to delete message");
+    }
+  };
+
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-white">
       <Nav />
@@ -381,7 +434,7 @@ if (!socket.connected) {
         <div className="flex min-w-0 flex-1 flex-col">
           <ChatHeader user={selectedUser} isOnline={onlineUsers.includes(selectedUserId)} />
 
-          <MessageList messages={messages} isTyping={isTyping} typingUser={selectedUser.name} />
+          <MessageList messages={messages} isTyping={isTyping} typingUser={selectedUser.name} onDeleteMessage={deleteMessage} />
 
           <MessageInput
             sendMessage={sendMessage}

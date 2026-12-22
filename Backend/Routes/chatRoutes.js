@@ -10,6 +10,7 @@ const {
   createOrGetConversation,
   getUserConversations,
   markMessagesAsRead,
+  deleteMessage,
 } = require("../Controllers/chatController");
 
 const router = express.Router();
@@ -23,6 +24,8 @@ router.get("/conversations/:userId", getUserConversations);
 router.post("/send", upload.single("file"), sendMessage);
 
 router.patch("/read/:conversationId", markMessagesAsRead);
+
+router.delete("/message/:messageId", deleteMessage);
 
 router.get("/:user1/:user2", getMessages);
 

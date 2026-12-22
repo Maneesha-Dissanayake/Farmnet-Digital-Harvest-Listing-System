@@ -4,6 +4,7 @@ const Advertisement = require("../Model/Advertiesetment");
 const Message = require("../Model/Message");
 const Conversation = require("../Model/Conversation");
 const User = require("../Model/userModel");
+const { deleteFromCloudinary } = require("../utils/cloudinary");
 
 const createParticipantKey = (user1, user2) => {
   return [String(user1), String(user2)].sort().join("_");
@@ -347,6 +348,7 @@ const getMessages = async (req, res) => {
     // Load only messages belonging to this conversation
     const messages = await Message.find({
       conversationId: conversation._id,
+      deletedFor: { $ne: currentUserId },
     }).sort({ createdAt: 1 });
 
     res.status(200).json({
@@ -447,6 +449,110 @@ const markMessagesAsRead = async (req, res) => {
     });
   }
 };
+
+  // Delete Message - For Me / For Everyone
+  const deleteMessage = async (req, res) => {
+    try {
+      const { messageId } = req.params;
+      const { deleteType } = req.body;
+      const currentUserId = getCurrentUserId(req);
+
+      if (!mongoose.Types.ObjectId.isValid(messageId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid message ID",
+        });
+      }
+
+      if (!["me", "everyone"].includes(deleteType)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid delete type",
+        });
+      }
+
+      const message = await Message.findById(messageId);
+
+      if (!message) {
+        return res.status(404).json({
+          success: false,
+          message: "Message not found",
+        });
+      }
+
+      const conversation = await Conversation.findById(
+        message.conversationId
+      );
+
+      if (
+        !conversation ||
+        !conversation.participants.some(
+          (id) => String(id) === currentUserId
+        )
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Not allowed",
+        });
+      }
+
+      const io = req.app.get("io");
+
+      // Delete for Me
+      if (deleteType === "me") {
+        await Message.updateOne(
+          { _id: messageId },
+          { $addToSet: { deletedFor: currentUserId } }
+        );
+
+        return res.status(200).json({
+          success: true,
+          message: "Message deleted for you",
+        });
+      }
+
+      // Only sender can delete for everyone
+      if (String(message.senderId) !== currentUserId) {
+        return res.status(403).json({
+          success: false,
+          message: "Only sender can delete for everyone",
+        });
+      }
+
+      // Delete attachment from Cloudinary
+      if (message.fileUrl) {
+        const resourceType =
+          message.messageType === "image" ? "image" : "raw";
+
+        await deleteFromCloudinary(message.fileUrl, resourceType);
+      }
+
+      await Message.findByIdAndDelete(messageId);
+
+      if (io) {
+        conversation.participants.forEach((participantId) => {
+          io.to(String(participantId)).emit("messageDeleted", {
+            messageId: String(messageId),
+            conversationId: String(message.conversationId),
+            deleteType: "everyone",
+          });
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Message deleted for everyone",
+      });
+
+    } catch (error) {
+      console.error("Delete message error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to delete message",
+      });
+    }
+  };
 
 const createOrGetConversation = async (req, res) => {
   try {
@@ -719,4 +825,5 @@ module.exports = {
   createOrGetConversation,
   getUserConversations,
   markMessagesAsRead,
+  deleteMessage,
 };

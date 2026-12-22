@@ -28,32 +28,28 @@ const upload = multer({
 });
 
 // Function to delete image from cloudinary
-const deleteFromCloudinary = async (imageUrl) => {
+const deleteFromCloudinary = async (fileUrl, resourceType = "image") => {
   try {
-    if (!imageUrl || typeof imageUrl !== 'string' || !imageUrl.includes('cloudinary.com')) {
-      console.log('Skipping deletion: Not a valid Cloudinary URL ->', imageUrl);
-      return;
+    if (!fileUrl || !fileUrl.includes("cloudinary.com")) {
+      return null;
     }
 
-    // 1. Get everything after '/upload/'
-    const parts = imageUrl.split('/upload/');
-    if (parts.length < 2) return;
+    const parts = fileUrl.split("/upload/");
+    if (parts.length < 2) throw new Error("Invalid Cloudinary URL");
 
-    const cleanPath = parts[1]
-      .replace(/^.*v\d+\//, '') // Strips everything up to and including the version (v1234567/)
-      .replace(/\.[^/.]+$/, ''); // Strips the file extension (.jpg, .png, etc.)
+    let publicId = parts[1].replace(/^.*\/v\d+\//, "");
 
-    console.log('Target Public ID for deletion:', cleanPath);
+    if (resourceType === "image") {
+      publicId = publicId.replace(/\.[^/.]+$/, "");
+    }
 
-    // 3. Request destruction from Cloudinary
-    const result = await cloudinary.uploader.destroy(cleanPath, {
-      resource_type: 'image',
-      invalidate: true, // Clears Cloudinary CDN cache
+    return await cloudinary.uploader.destroy(publicId, {
+      resource_type: resourceType,
+      invalidate: true,
     });
-
-    console.log(`Cloudinary API Response for [${cleanPath}]:`, result);
   } catch (error) {
-    console.error('Error during Cloudinary deletion:', error);
+    console.error("Cloudinary deletion error:", error);
+    throw error;
   }
 };
 

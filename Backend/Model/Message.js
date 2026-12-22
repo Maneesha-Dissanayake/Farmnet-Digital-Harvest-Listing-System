@@ -44,6 +44,11 @@ const messageSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+
+    deletedFor: {
+      type: [String],
+      default: [],
+    },
     
     message: {
       type: String,
