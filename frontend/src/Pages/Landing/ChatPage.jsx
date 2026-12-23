@@ -8,28 +8,111 @@ import MessageList from "../../Components/Chat/MessageList";
 import MessageInput from "../../Components/Chat/MessageInput";
 import Nav from "../../Components/Nav";
 
+// Mark conversation messages as read
+const markConversationAsRead = async (conversationId, token) => {
+  if (!conversationId || !token) return;
+
+  try {
+    const response = await fetch(
+      `http://localhost:5000/api/chat/read/${conversationId}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    const data = await response.json();
+    console.log("Messages marked as read:", data);
+
+  } catch (error) {
+    console.error("Error marking messages as read:", error);
+  }
+};
+
 const socket = io("http://localhost:5000", {
   autoConnect: false,
+  auth: { token: localStorage.getItem("token") },
 });
 function ChatPage() {
- const params = new URLSearchParams(window.location.search);
+const params = new URLSearchParams(window.location.search);
 
-const currentUserId =
-  params.get("user") || "seller001";
-   const [selectedUser, setSelectedUser] = useState(currentUserId==="seller001"?{
-    id: 1,
-    userId: "buyer001",
-    name: "Kasun Perera",
-    status: "ACTIVE NEGOTIATION",
-  }:{
-    id: 1,
-        userId: "seller001",
-        name: "Seller",
-        status: "ACTIVE NEGOTIATION",
+// Values ​​coming from the ProductDetails page
+const recipientId = params.get("recipient");
+const productId = params.get("product");
+const recipientName = params.get("name") || "Seller";
+const recipientImage = params.get("image") || "";
+
+
+// Logged-in user's real MongoDB ID
+const token = localStorage.getItem("token");
+let currentUserId = null;
+let currentUserRole = null;
+
+if (token) {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]));
+    currentUserId = payload.id || payload._id;
+    currentUserRole = payload.role;
+  } catch (error) {
+    console.error("Invalid token:", error);
   }
-);
+}
+
+console.log("CURRENT USER:", currentUserId);
+console.log("RECIPIENT:", recipientId);
+console.log("PRODUCT:", productId);
+
+const [selectedUser, setSelectedUser] = useState({
+  userId: recipientId,
+  productId: productId,
+  name: recipientName,
+  image: recipientImage,
+  status: "ACTIVE NEGOTIATION",
+});
+useEffect(() => {
+  const loadSelectedUser = async () => {
+    if (!currentUserId || !recipientId) return;
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/chat/conversations/${currentUserId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const data = await response.json();
+
+      if (data.success) {
+        const chatUser = data.data.find(
+          (user) => String(user.userId) === String(recipientId)
+        );
+
+        if (chatUser) {
+          setSelectedUser({
+            id: chatUser.conversationId,
+            userId: chatUser.userId,
+            name: chatUser.name || recipientName,
+            image: chatUser.image || recipientImage,
+            productId: productId || chatUser.productId,
+            status: "ACTIVE NEGOTIATION",
+          });
+        }
+      }
+    } catch (error) {
+      console.error("Failed to load selected user:", error);
+    }
+  };
+
+  loadSelectedUser();
+}, [currentUserId, recipientId, productId]);
 
   const selectedUserId = selectedUser.userId;
+  const selectedProductId = selectedUser.productId || productId;
   const [messages, setMessages] = useState([]);
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [isTyping, setIsTyping] = useState(false);
@@ -46,6 +129,9 @@ const currentUserId =
   const handleReceiveMessage = (data) => {
     console.log("Received message:", data);
     if (data.senderId !== selectedUserId){
+      window.dispatchEvent(new CustomEvent("newChatMessage", { detail: data
+      })
+      );
       setUnreadCounts((prev) => ({
         ...prev,
         [data.senderId]: (prev[data.senderId] || 0) + 1,
@@ -54,21 +140,40 @@ const currentUserId =
       return;
     }
     
-    const newMessage = {
-      id: Date.now(),
-      sender: "other",
-      text: data.message,
-      time: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    };
+// If chat is currently open, mark incoming message as read
+const conversationId =
+  selectedUser.id || selectedUser.conversationId;
 
-    setMessages((prevMessages) => [
-      ...prevMessages,
-      newMessage,
-    ]);
-  };
+if (conversationId) {
+  markConversationAsRead(conversationId, token);
+}
+    
+const newMessage = {
+  id: data._id || data.id,
+  sender: "other",
+  text: data.message,
+  message: data.message,
+  messageType: data.messageType,
+  fileUrl: data.fileUrl,
+  fileName: data.fileName,
+  isRead: data.isRead || false,
+  time: new Date(data.createdAt || Date.now()).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  }),
+};
+
+setMessages((prevMessages) => {
+  const alreadyExists = prevMessages.some(
+    (msg) => String(msg.id) === String(newMessage.id)
+  );
+
+  if (alreadyExists) return prevMessages;
+
+  return [...prevMessages, newMessage];
+});
+};
+
 
 
   // Typing started
@@ -88,31 +193,59 @@ const currentUserId =
   // Listener first
   socket.on("onlineUsers", handleOnlineUsers);
   socket.on("receiveMessage", handleReceiveMessage);
+  // Handle deleted messages
+  const handleMessageDeleted = (data) => {
+    if (
+      String(data.conversationId) !==
+      String(selectedUser.id || selectedUser.conversationId)
+    ) {
+      return;
+    }
+
+    setMessages((prevMessages) =>
+      prevMessages.filter(
+        (msg) => String(msg.id) !== String(data.messageId)
+      )
+    );
+  };
+
+  socket.on("messageDeleted", handleMessageDeleted);
+    const handleMessagesSeen = (data) => {
+    if (
+      String(data.conversationId) !==
+      String(selectedUser.id || selectedUser.conversationId)
+    ) {
+      return;
+    }
+
+    setMessages((prevMessages) =>
+      prevMessages.map((msg) => ({
+        ...msg,
+        isRead: msg.sender === "me" ? true : msg.isRead,
+      }))
+    );
+  };
+
+  socket.on("messagesSeen", handleMessagesSeen);
   socket.on("typing", handleTyping);
   socket.on("stopTyping", handleStopTyping);
 
   // Then join room
-  const joinCurrentUser = () => {
-    console.log("JOINING USER:", currentUserId);
-    socket.emit("join", currentUserId);
-  };
-
-  socket.on("connect", joinCurrentUser);
-
-  if (!socket.connected) {
-    socket.connect();
-  } else {
-    joinCurrentUser();
-  }
+if (!socket.connected) {
+  socket.connect();
+}
 
   return () => {
-    socket.off("connect", joinCurrentUser);
+    
     socket.off("onlineUsers", handleOnlineUsers);
     socket.off("receiveMessage", handleReceiveMessage);
     socket.off("typing", handleTyping);
     socket.off("stopTyping", handleStopTyping);
+    socket.off("messagesSeen", handleMessagesSeen);
+    socket.off("messageDeleted", handleMessageDeleted);
+
   };
-}, [currentUserId, selectedUserId]);
+}, [currentUserId, selectedUserId,selectedUser.id, selectedUser.conversationId,token]);
     
 
   // Load messages from backend
@@ -121,8 +254,19 @@ const currentUserId =
       try {
         console.log("Loading messages...");
 
+        if (!currentUserId || !selectedUserId) {
+          console.log("Waiting for valid user IDs...");
+          setMessages([]);
+          return;
+        }
+
         const response = await fetch(
-          `http://localhost:5000/api/chat/${currentUserId}/${selectedUserId}`
+          `http://localhost:5000/api/chat/${currentUserId}/${selectedUserId}?productId=${selectedProductId || ""}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
         );
 
         const data = await response.json();
@@ -131,14 +275,19 @@ const currentUserId =
 
         if (data.success) {
           const formattedMessages = data.data.map((msg) => ({
-            id: msg._id,
-            sender: msg.senderId === currentUserId ? "me" : "other",
-            text: msg.message,
-            time: new Date(msg.createdAt).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
-          }));
+          id: msg._id,
+          sender: msg.senderId === currentUserId ? "me" : "other",
+          text: msg.message,
+          message: msg.message,
+          messageType: msg.messageType,
+          fileUrl: msg.fileUrl,
+          fileName: msg.fileName,
+          isRead: msg.isRead,
+          time: new Date(msg.createdAt).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        }));
 
           console.log("Formatted messages:", formattedMessages);
 
@@ -150,25 +299,47 @@ const currentUserId =
     };
 
     loadMessages();
-  }, [selectedUserId]);
+  }, [selectedUserId, selectedProductId, currentUserId, token]);
+
+  // Automatically mark messages as read when chat opens
+  useEffect(() => {
+    const conversationId =
+      selectedUser.id || selectedUser.conversationId;
+
+    if (!conversationId || !selectedUserId) return;
+
+    markConversationAsRead(conversationId, token);
+
+    setUnreadCounts((prev) => ({
+      ...prev,
+      [selectedUserId]: 0,
+    }));
+
+  }, [selectedUser.id, selectedUser.conversationId, selectedUserId, token]);
 
   // Send message
-  const sendMessage = async (message) => {
+  const sendMessage = async (message, selectedFile) => {
     try {
+      const formData = new FormData();
+
+      formData.append("receiverId", selectedUserId);
+      formData.append("message", message);
+      formData.append("productId", selectedProductId || "");
+
+      if (selectedFile) {
+        formData.append("file", selectedFile);
+      }
+
       const response = await fetch(
         "http://localhost:5000/api/chat/send",
         {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({
-            senderId: currentUserId,
-            receiverId: selectedUserId,
-            message: message,
-          }),
-        }
-      );
+          body: formData,
+           }
+          );
 
       const data = await response.json();
 
@@ -181,26 +352,67 @@ const currentUserId =
           id: savedMessage._id,
           sender: "me",
           text: savedMessage.message,
+          message: savedMessage.message,
+          messageType: savedMessage.messageType,
+          fileUrl: savedMessage.fileUrl,
+          fileName: savedMessage.fileName,
+          isRead: savedMessage.isRead,
           time: new Date(savedMessage.createdAt).toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
           }),
         };
 
-        setMessages((prevMessages) => [
-          ...prevMessages,
-          newMessage,
-        ]);
-        // Emit the message to the receiver via Socket.IO
-        socket.emit("sendMessage", {
-          senderId: currentUserId,
-          receiverId: selectedUserId,
-          message: savedMessage.message,
+       
+        setMessages((prevMessages) => {
+          const alreadyExists = prevMessages.some(
+            (msg) => String(msg.id) === String(newMessage.id)
+          );
+
+          if (alreadyExists) return prevMessages;
+
+          return [...prevMessages, newMessage];
         });
+
+        
 
       }
     } catch (error) {
       console.error("Error sending message:", error);
+    }
+  };
+
+    // Delete Message
+  const deleteMessage = async (messageId, deleteType) => {
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/chat/message/${messageId}`,
+        {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ deleteType }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (data.success) {
+        if (deleteType === "me" || deleteType === "everyone") {
+          setMessages((prevMessages) =>
+            prevMessages.filter(
+              (msg) => String(msg.id) !== String(messageId)
+            )
+          );
+        }
+      } else {
+        alert(data.message || "Failed to delete message");
+      }
+    } catch (error) {
+      console.error("Delete message error:", error);
+      alert("Failed to delete message");
     }
   };
 
@@ -209,19 +421,20 @@ const currentUserId =
       <Nav />
 
       <div className="flex min-h-0  flex-1  w-full overflow-hidden">
-        {currentUserId === "seller001" && (
+        {(currentUserRole === "seller" || currentUserRole === "buyer") && (
           <ChatSidebar
             selectedUser={selectedUser}
             setSelectedUser={setSelectedUser}
             unreadCounts={unreadCounts}
             setUnreadCounts={setUnreadCounts}
+            currentUserId={currentUserId}
           />
         )}
 
         <div className="flex min-w-0 flex-1 flex-col">
           <ChatHeader user={selectedUser} isOnline={onlineUsers.includes(selectedUserId)} />
 
-          <MessageList messages={messages} isTyping={isTyping} typingUser={selectedUser.name} />
+          <MessageList messages={messages} isTyping={isTyping} typingUser={selectedUser.name} onDeleteMessage={deleteMessage} />
 
           <MessageInput
             sendMessage={sendMessage}

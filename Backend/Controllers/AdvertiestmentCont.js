@@ -1,6 +1,8 @@
+
 const Advertiesetment = require('../Model/Advertiesetment');
 const { deleteFromCloudinary } = require('../utils/cloudinary');
 const Category = require('../Model/Category');
+
 
 // 1. Create new Advertisement
 const createAdvertisement = async (req, res) => {

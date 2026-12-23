@@ -76,4 +76,6 @@ const advertisementSchema = new mongoose.Schema({ // Define structure of the adv
   },
 });
 
-module.exports = mongoose.model('Advertisement', advertisementSchema);
+module.exports =
+  mongoose.models.Advertisement ||
+  mongoose.model("Advertisement", advertisementSchema);

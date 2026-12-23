@@ -2,6 +2,7 @@ require("dotenv").config();
 const http = require("http");
 const express = require("express");
 const cors = require("cors");
+const jwt = require("jsonwebtoken");
 const { Server } = require("socket.io");
 const chatRoutes = require("./Routes/chatRoutes")
 
@@ -10,6 +11,7 @@ const AdvertiestmentRoute = require("./Routes/AdvertiestmentRoute");
 const authRoutes = require("./Routes/authRoutes");
 const adminRoutes = require("./Routes/adminRoutes");
 const reviewRoutes = require('./Routes/reviewRoutes');
+const Conversation = require("./Model/Conversation");
 
 const app = express();
 const server = http.createServer(app);
@@ -22,50 +24,97 @@ const io = new Server(server, {
   },
 });
 
+app.set("io", io);
+
+// Only logged-in users can connect.
+// userId comes from the verified token, NOT from the client.
+io.use((socket, next) => {
+  try {
+    const payload = jwt.verify(socket.handshake.auth?.token, process.env.JWT_SECRET);
+    const id = payload.id || payload._id || payload.userId;
+    if (!id) return next(new Error("Unauthorized"));
+    socket.userId = String(id);
+    next();
+  } catch {
+    next(new Error("Unauthorized"));
+  }
+});
+
 // Socket Events
 const onlineUsers = new Map();
 
 io.on("connection", (socket) => {
   console.log("Socket connected:", socket.id);
 
-  socket.on("join", (userId) => {
-    socket.userId = userId;
-    socket.join(userId);
+  const userId = socket.userId;
 
-    if (!onlineUsers.has(userId)) {
-      onlineUsers.set(userId, new Set());
-    }
+  socket.join(userId);
 
-    onlineUsers.get(userId).add(socket.id);
+  if (!onlineUsers.has(userId)) {
+    onlineUsers.set(userId, new Set());
+  }
 
-    const users = Array.from(onlineUsers.keys());
+  onlineUsers.get(userId).add(socket.id);
 
-    console.log("JOIN:", userId);
-    console.log("ONLINE USERS:", users);
+  const users = Array.from(onlineUsers.keys());
 
-    io.emit("onlineUsers", users);
-  });
+  console.log("JOIN:", userId);
+  console.log("ONLINE USERS:", users);
 
-  socket.on("sendMessage", (data) => {
-    console.log("SEND MESSAGE SOCKET:", data);
-    console.log("SENDING TO ROOM:", data.receiverId);
+  io.emit("onlineUsers", users);
+  
 
-    io.to(data.receiverId).emit("receiveMessage", data);
-  });
+ 
+  socket.on("typing", async (data) => {
+  try {
+    const receiverId = String(data.receiverId);
+    const senderId = socket.userId;
 
-  socket.on("typing", (data) => {
-    console.log("Typing Event:", data);
-    socket.to(data.receiverId).emit("typing", {
-      senderId: data.senderId,
+    if (!receiverId || senderId === receiverId) return;
+
+    const conversation = await Conversation.findOne({
+      participants: {
+        $all: [senderId, receiverId],
+        $size: 2,
+      },
     });
-  });
 
-  socket.on("stopTyping", (data) => {
-    console.log("Stop Typing Event:", data);
-    socket.to(data.receiverId).emit("stopTyping", {
-      senderId: data.senderId,
+    if (!conversation) return;
+
+    socket.to(receiverId).emit("typing", {
+      senderId,
     });
-  });
+
+  } catch (error) {
+    console.error("Typing error:", error);
+  }
+});
+
+
+socket.on("stopTyping", async (data) => {
+  try {
+    const receiverId = String(data.receiverId);
+    const senderId = socket.userId;
+
+    if (!receiverId || senderId === receiverId) return;
+
+    const conversation = await Conversation.findOne({
+      participants: {
+        $all: [senderId, receiverId],
+        $size: 2,
+      },
+    });
+
+    if (!conversation) return;
+
+    socket.to(receiverId).emit("stopTyping", {
+      senderId,
+    });
+
+  } catch (error) {
+    console.error("Stop typing error:", error);
+  }
+});
 
   socket.on("disconnect", () => {
     const userId = socket.userId;
@@ -88,7 +137,8 @@ io.on("connection", (socket) => {
 });
 
 // Middleware
-app.use(express.json());
+app.use(express.json({ limit: "50mb" }));
+app.use("/uploads", express.static("uploads"));
 
 app.use(
   cors({
@@ -97,8 +147,7 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json({limit: '20mb'}));
-app.use(express.urlencoded({ extended: true, limit: '20mb' }));
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Routes
 app.use("/api/chat", chatRoutes);
