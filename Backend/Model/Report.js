@@ -24,6 +24,10 @@ const reportSchema = new mongoose.Schema(
       type: String,
       enum: ['Pending', 'Reviewed', 'Resolved'],
       default: 'Pending',
+    },
+    adminAction: {
+      type: String,
+      default: 'None',
     }
   },
   { timestamps: true }

@@ -10,6 +10,12 @@ const categorySchema = new mongoose.Schema(
     },
     description: {
       type: String,
+      trim: true,
+      default: '',
+    },
+    varieties: {
+      type: [String],
+      default: [], // e.g., ['Jaffna Special', 'Bombay Onion']
     },
     isActive: {
       type: Boolean,
