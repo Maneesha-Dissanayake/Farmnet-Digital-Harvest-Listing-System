@@ -6,7 +6,7 @@ import ChatSidebar from "../../Components/Chat/ChatSidebar";
 import ChatHeader from "../../Components/Chat/ChatHeader";
 import MessageList from "../../Components/Chat/MessageList";
 import MessageInput from "../../Components/Chat/MessageInput";
-import Nav from "../../Components/Nav";
+
 
 // Mark conversation messages as read
 const markConversationAsRead = async (conversationId, token) => {
@@ -418,7 +418,7 @@ if (!socket.connected) {
 
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-white">
-      <Nav />
+  
 
       <div className="flex min-h-0  flex-1  w-full overflow-hidden">
         {(currentUserRole === "seller" || currentUserRole === "buyer") && (
