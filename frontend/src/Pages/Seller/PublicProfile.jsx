@@ -8,50 +8,8 @@ function PublicProfile({ showNav = true }) {
   // Extracts seller ID from URL parameters
   const { id } = useParams();
 
-  // Demo data for seller profile; will be replaced by backend data fetch
-  const [seller, setSeller] = useState({
-    name: "Arjuna Perera",
-    badge: "PREMIUM ORGANIC SELLER",
-    rating: 4.9,
-    reviewCount: 128,
-    joinedDate: "March 2021",
-    location: "Kandy, Sri Lanka",
-    isVerified: true,
-    certified: true,
-    about: "With over 20 years of experience in the highlands of Kandy, I specialize in heirloom vegetables and organic spices. My farm uses traditional Sri Lankan stewardship methods augmented by modern soil-health monitoring technology. Every product listed on FarmNet is harvested within 24 hours of dispatch, ensuring peak freshness and maximum nutritional value for your family.",
-    reviews: [
-      {
-        name: 'Sithum M.',
-        badge: 'Verified Purchase',
-        time: '2 days ago',
-        rating: '★★★★★',
-        comment: 'The organic carrots were exceptionally sweet and crunchy. Arjuna’s packaging was very professional—no bruising at all during delivery to Colombo.'
-      },
-      {
-        name: 'Raveen K.',
-        badge: 'Verified Purchase',
-        time: '1 week ago',
-        rating: '★★★★★',
-        comment: 'Great quality cinnamon quills. A bit pricey but worth it for the aroma and authenticity. Will buy again for my restaurant.'
-      },
-      {
-        name: 'Anjali N.',
-        badge: 'Verified Purchase',
-        time: '2 weeks ago',
-        rating: '★★★★★',
-        comment: 'Excellent communication from the seller. He even included a small bunch of fresh curry leaves as a gift. Highly recommend this store!'
-      },
-      {
-        name: 'Chamari P.',
-        badge: 'Verified Purchase',
-        time: '1 month ago',
-        rating: '★★★★☆',
-        comment: 'Consistent quality over multiple orders. The passion fruit is always perfectly ripe. This is what true organic farming looks like.'
-      }
-    ]
-  });
-
-  const [loading, setLoading] = useState(false);
+  const [seller, setSeller] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   // Rating Modal States
   const [isRatingModalOpen, setIsRatingModalOpen] = useState(false);
@@ -60,25 +18,34 @@ function PublicProfile({ showNav = true }) {
   const [submittingReview, setSubmittingReview] = useState(false);
 
   // Fetches seller details from backend API on mount
-  useEffect(() => {
-    const fetchSellerProfile = async () => {
-      if (!id) return;
+useEffect(() => {
+  const fetchSellerProfile = async () => {
+    if (!id) {
+      setLoading(false);
+      return;
+    }
 
-      try {
-        const endpoint = `http://localhost:5000/api/sellers/${id}`;
-        const response = await fetch(endpoint);
-        
-        if (response.ok) {
-          const data = await response.json();
-          setSeller(data);
-        }
-      } catch (err) {
-        console.warn('Backend sync skipped, sticking to current profile data:', err.message);
+    setLoading(true);
+    try {
+      const endpoint = `http://localhost:5000/api/sellers/${id}`;
+      const response = await fetch(endpoint);
+
+      if (response.ok) {
+        const data = await response.json();
+        setSeller(data);
+      } else {
+        setSeller(null);
       }
-    };
+    } catch (err) {
+      console.error('Failed to fetch seller profile:', err);
+      setSeller(null);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    fetchSellerProfile();
-  }, [id]);
+  fetchSellerProfile();
+}, [id]);
 
   // Handle submitting the rating to the backend
   const handleRatingSubmit = async (e) => {
@@ -143,6 +110,30 @@ function PublicProfile({ showNav = true }) {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col">
+        {showNav && <Nav />}
+        <div className="flex-1 flex items-center justify-center text-slate-500 font-medium">
+          Loading seller profile...
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (!seller) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col">
+        {showNav && <Nav />}
+        <div className="flex-1 flex items-center justify-center text-slate-600 font-medium">
+          Seller profile not found.
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
   return (
     // Public profile page container
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 relative">
@@ -167,10 +158,18 @@ function PublicProfile({ showNav = true }) {
             
             <div className="flex flex-col items-center text-center">
               <div className="w-28 h-28 rounded-full overflow-hidden bg-slate-200 mb-4 border-4 border-white shadow-md">
-                <div className="w-full h-full bg-slate-300 flex items-center justify-center text-slate-500 font-semibold text-xs">
-                  [Seller Photo]
-                </div>
+            {seller?.avatar ? (
+              <img
+                src={seller.avatar}
+                alt={seller.name}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full bg-emerald-100 flex items-center justify-center text-emerald-800 font-bold text-3xl">
+                {seller?.name?.charAt(0)?.toUpperCase() || 'S'}
               </div>
+            )}
+          </div>
               <h1 className="text-xl font-bold text-slate-900 flex items-center gap-1.5">
                 {seller?.name} {seller?.isVerified && <span className="text-emerald-600 text-sm" title="Verified Seller">✔</span>}
               </h1>
@@ -240,30 +239,33 @@ function PublicProfile({ showNav = true }) {
               <p className="text-xs text-slate-500">Loading reviews...</p>
             )}
               {/* Mapped list of review items */}
-              <div className="space-y-6 divide-y divide-slate-100">
-                {seller?.reviews && seller.reviews.map((rev, index) => (
-                  <div key={index} className="pt-6 first:pt-0">
-                    <div className="flex justify-between items-start mb-2">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold text-xs text-slate-700 border border-slate-200">
-                          {rev.name ? rev.name.charAt(0) : 'U'}
-                        </div>
-                        <div>
-                          <h4 className="font-bold text-slate-900 text-sm">{rev.name}</h4>
-                          <span className="text-[11px] text-emerald-600 font-medium">✔ {rev.badge} • {rev.time}</span>
-                        </div>
+          <div className="space-y-6 divide-y divide-slate-100">
+            {seller?.reviews?.length > 0 ? (
+              seller.reviews.map((rev, index) => (
+                <div key={index} className="pt-6 first:pt-0">
+                  <div className="flex justify-between items-start mb-2">
+                    <div className="flex items-center space-x-3">
+                      <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold text-xs text-slate-700 border border-slate-200">
+                        {rev.name ? rev.name.charAt(0) : 'U'}
                       </div>
-                      <div className="text-amber-500 text-sm tracking-tighter">
-                        {rev.rating}
+                      <div>
+                        <h4 className="font-bold text-slate-900 text-sm">{rev.name}</h4>
+                        <span className="text-[11px] text-emerald-600 font-medium">✔ {rev.badge} • {rev.time}</span>
                       </div>
                     </div>
-                    <p className="text-slate-600 text-sm pl-13 mt-2 leading-relaxed">
-                      {rev.comment}
-                    </p>
+                    <div className="text-amber-500 text-sm tracking-tighter">
+                      {rev.rating}
+                    </div>
                   </div>
-                ))}
-              </div>
-
+                  <p className="text-slate-600 text-sm pl-13 mt-2 leading-relaxed">
+                    {rev.comment}
+                  </p>
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-slate-500 py-4">No buyer reviews yet.</p>
+            )}
+          </div>
               {/* Trigger button for rating submission modal */}
               <div className="pt-4 border-t border-slate-100">
                 <button 
