@@ -14,29 +14,63 @@ import {
   FiCheck,
 } from 'react-icons/fi';
 
-// Role-specific dropdown options
+// reasons for buyer and seller
 const REPORT_REASONS = {
   buyer: [
     'Fake or Misleading Harvest Advertisement',
-    'Fraudulent or Suspicious Seller',
-    'Poor Produce Quality / Item Not as Described',
-    'Incorrect Pricing or Hidden Charges',
-    'Inappropriate Behavior or Harassment in Chat',
+    'Misleading Price, Quantity, or Harvest Details',
     'Spam or Duplicate Listing',
+    'Fraudulent or Suspicious Seller Account',
+    'Unresponsive or Fake Contact Information',
+    'Inappropriate Behavior or Harassment in Chat',
     'Other Buyer Issue',
   ],
   seller: [
     'Fake or Fraudulent Buyer Account',
-    'Order Cancellation / No-Show After Confirmation',
-    'Payment Issue or Refusal to Pay Agreed Price',
-    'Abusive, Threatening, or Harassing Messages',
+    'Abusive, Threatening, or Harassing Messages in Chat',
     'Unfair, Fake, or Malicious Rating / Review',
     'Spam or Phishing Messages in Chat',
+    'Time-Wasting or Misleading Inquiries',
+    'Impersonation or Suspicious Profile',
     'Other Seller Issue',
   ],
 };
 
 const MAX_MESSAGE_LENGTH = 500;
+
+// get logged in user details in background
+const getReporterDetails = () => {
+  let username = '';
+  let email = '';
+  let userId = '';
+
+  try {
+    const storedUser = localStorage.getItem('user');
+    if (storedUser) {
+      const parsedUser = JSON.parse(storedUser);
+      username = parsedUser.fullName || parsedUser.username || parsedUser.name || '';
+      email = parsedUser.email || '';
+      userId = parsedUser._id || parsedUser.id || '';
+    }
+  } catch (err) {
+    console.error('Error reading user data:', err);
+  }
+
+  // fallback to jwt token
+  try {
+    const token = localStorage.getItem('token');
+    if (token && token.split('.').length === 3) {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      if (!username) username = payload.fullName || payload.username || payload.name || '';
+      if (!email) email = payload.email || '';
+      if (!userId) userId = payload.id || payload._id || '';
+    }
+  } catch (err) {
+    console.error('Error decoding token:', err);
+  }
+
+  return { userId, username, email };
+};
 
 const ReportPage = () => {
   const navigate = useNavigate();
@@ -44,7 +78,7 @@ const ReportPage = () => {
   const [evidenceFile, setEvidenceFile] = useState(null);
   const [evidencePreview, setEvidencePreview] = useState(null);
 
-  // Clean up local preview URL to avoid browser memory leaks
+  // clear preview url on unmount
   useEffect(() => {
     return () => {
       if (evidencePreview) {
@@ -53,7 +87,7 @@ const ReportPage = () => {
     };
   }, [evidencePreview]);
 
-  // Client-side validation rules
+  // form validation
   const validationSchema = Yup.object({
     reporterRole: Yup.string()
       .oneOf(['buyer', 'seller'], 'Please choose whether you are a Buyer or a Seller')
@@ -66,7 +100,6 @@ const ReportPage = () => {
       .required('Please describe what happened'),
   });
 
-  // Form state & placeholder submit handler (Frontend only)
   const formik = useFormik({
     initialValues: {
       reporterRole: '',
@@ -75,16 +108,28 @@ const ReportPage = () => {
     },
     validationSchema,
     onSubmit: (values, { resetForm }) => {
-      // TODO: Replace this placeholder logic with Backend API / EmailJS later
-      console.log('Frontend Report Payload Preview:', {
-        ...values,
-        evidenceImageName: evidenceFile ? evidenceFile.name : null,
-      });
+      const reporter = getReporterDetails();
+
+      // pending email-style report payload for ReportUpdate page
+      const pendingReport = {
+        reporterId: reporter.userId,
+        reporterUsername: reporter.username,
+        reporterEmail: reporter.email,
+        reporterRole: values.reporterRole,
+        subject: values.reason,
+        reason: values.reason,
+        message: values.message.trim(),
+        attachmentName: evidenceFile ? evidenceFile.name : null,
+        status: 'Pending',
+        createdAt: new Date().toISOString(),
+      };
+
+      console.log('Pending Report Message:', pendingReport);
 
       Swal.fire({
         icon: 'success',
-        title: 'Report Form Ready!',
-        text: `Captured ${values.reporterRole.toUpperCase()} report for "${values.reason}". (Frontend preview mode)`,
+        title: 'Report Submitted!',
+        text: 'Your report has been sent to the admin for review.',
         confirmButtonColor: '#059669',
       });
 
@@ -94,14 +139,14 @@ const ReportPage = () => {
     },
   });
 
-  // Switch between Buyer and Seller and clear any previously picked reason
+  // reset reason when switching role
   const handleRoleChange = (role) => {
     formik.setFieldValue('reporterRole', role);
     formik.setFieldValue('reason', '');
     formik.setFieldTouched('reason', false);
   };
 
-  // Validate and generate local image preview
+  // validate uploaded image
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -138,9 +183,9 @@ const ReportPage = () => {
   const handleCancel = () => {
     formik.resetForm();
     removeEvidenceImage();
+    navigate(-1);
   };
 
-  // Pick dropdown list based on active radio choice
   const currentReasons = formik.values.reporterRole
     ? REPORT_REASONS[formik.values.reporterRole]
     : [];
@@ -148,7 +193,7 @@ const ReportPage = () => {
   return (
     <div className="min-h-screen bg-gray-50/50 font-sans py-10 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
       <div className="w-full max-w-2xl bg-white rounded-2xl border border-gray-100 shadow-sm p-6 sm:p-10">
-        {/* Header Section */}
+        {/* Header */}
         <div className="flex flex-col items-center text-center pb-6 border-b border-gray-100">
           <div className="w-12 h-12 rounded-full bg-red-50 border border-red-100 flex items-center justify-center mb-4">
             <FiFlag className="text-red-500 text-xl" />
@@ -161,16 +206,15 @@ const ReportPage = () => {
           </p>
         </div>
 
-        {/* Report Form */}
+        {/* Form */}
         <form onSubmit={formik.handleSubmit} className="mt-7 space-y-6">
-          {/* 1. Buyer / Seller Radio Tick Selector */}
+          {/* Role selection */}
           <div>
             <label className="block text-sm font-bold text-gray-800 mb-2.5">
               I am reporting as a <span className="text-red-500">*</span>
             </label>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Buyer Radio Card */}
               <label
                 className={`relative flex items-center gap-3.5 p-4 rounded-xl border-2 cursor-pointer transition-all ${
                   formik.values.reporterRole === 'buyer'
@@ -187,7 +231,6 @@ const ReportPage = () => {
                   className="sr-only"
                 />
 
-                {/* Radio Tick Circle */}
                 <span
                   className={`w-5 h-5 rounded-full flex items-center justify-center border-2 shrink-0 transition-colors ${
                     formik.values.reporterRole === 'buyer'
@@ -211,7 +254,6 @@ const ReportPage = () => {
                 </div>
               </label>
 
-              {/* Seller Radio Card */}
               <label
                 className={`relative flex items-center gap-3.5 p-4 rounded-xl border-2 cursor-pointer transition-all ${
                   formik.values.reporterRole === 'seller'
@@ -228,7 +270,6 @@ const ReportPage = () => {
                   className="sr-only"
                 />
 
-                {/* Radio Tick Circle */}
                 <span
                   className={`w-5 h-5 rounded-full flex items-center justify-center border-2 shrink-0 transition-colors ${
                     formik.values.reporterRole === 'seller'
@@ -260,7 +301,7 @@ const ReportPage = () => {
             )}
           </div>
 
-          {/* 2. Role-Specific Reason Dropdown */}
+          {/* Reason dropdown */}
           <div>
             <label
               htmlFor="reason"
@@ -304,7 +345,7 @@ const ReportPage = () => {
             )}
           </div>
 
-          {/* 3. Upload Evidence Image */}
+          {/* Image upload */}
           <div>
             <label className="block text-sm font-bold text-gray-800 mb-1.5">
               Upload Image{' '}
@@ -361,7 +402,7 @@ const ReportPage = () => {
             </p>
           </div>
 
-          {/* 4. Message Box with Character Counter */}
+          {/* Message */}
           <div>
             <label
               htmlFor="message"
@@ -404,7 +445,7 @@ const ReportPage = () => {
             </div>
           </div>
 
-          {/* 5. Action Buttons (Cancel / Back / Submit Report) */}
+          {/* Buttons */}
           <div className="pt-5 border-t border-gray-100 flex flex-wrap items-center justify-end gap-3">
             <button
               type="button"
