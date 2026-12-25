@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
+import axios from 'axios';
 import Swal from 'sweetalert2';
 import {
   FiFlag,
@@ -38,45 +39,12 @@ const REPORT_REASONS = {
 
 const MAX_MESSAGE_LENGTH = 500;
 
-// get logged in user details in background
-const getReporterDetails = () => {
-  let username = '';
-  let email = '';
-  let userId = '';
-
-  try {
-    const storedUser = localStorage.getItem('user');
-    if (storedUser) {
-      const parsedUser = JSON.parse(storedUser);
-      username = parsedUser.fullName || parsedUser.username || parsedUser.name || '';
-      email = parsedUser.email || '';
-      userId = parsedUser._id || parsedUser.id || '';
-    }
-  } catch (err) {
-    console.error('Error reading user data:', err);
-  }
-
-  // fallback to jwt token
-  try {
-    const token = localStorage.getItem('token');
-    if (token && token.split('.').length === 3) {
-      const payload = JSON.parse(atob(token.split('.')[1]));
-      if (!username) username = payload.fullName || payload.username || payload.name || '';
-      if (!email) email = payload.email || '';
-      if (!userId) userId = payload.id || payload._id || '';
-    }
-  } catch (err) {
-    console.error('Error decoding token:', err);
-  }
-
-  return { userId, username, email };
-};
-
 const ReportPage = () => {
   const navigate = useNavigate();
 
   const [evidenceFile, setEvidenceFile] = useState(null);
   const [evidencePreview, setEvidencePreview] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // clear preview url on unmount
   useEffect(() => {
@@ -107,35 +75,70 @@ const ReportPage = () => {
       message: '',
     },
     validationSchema,
-    onSubmit: (values, { resetForm }) => {
-      const reporter = getReporterDetails();
+    onSubmit: async (values, { resetForm }) => {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Login Required',
+          text: 'Please log in before submitting a report.',
+          confirmButtonColor: '#059669',
+        });
+        return;
+      }
 
-      // pending email-style report payload for ReportUpdate page
-      const pendingReport = {
-        reporterId: reporter.userId,
-        reporterUsername: reporter.username,
-        reporterEmail: reporter.email,
-        reporterRole: values.reporterRole,
-        subject: values.reason,
-        reason: values.reason,
-        message: values.message.trim(),
-        attachmentName: evidenceFile ? evidenceFile.name : null,
-        status: 'Pending',
-        createdAt: new Date().toISOString(),
-      };
-
-      console.log('Pending Report Message:', pendingReport);
+      setIsSubmitting(true);
 
       Swal.fire({
-        icon: 'success',
-        title: 'Report Submitted!',
-        text: 'Your report has been sent to the admin for review.',
-        confirmButtonColor: '#059669',
+        title: 'Submitting Report...',
+        text: 'Please wait while we send your report to the admin.',
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading();
+        },
       });
 
-      resetForm();
-      setEvidenceFile(null);
-      setEvidencePreview(null);
+      try {
+        const formData = new FormData();
+        formData.append('reporterRole', values.reporterRole);
+        formData.append('reason', values.reason);
+        formData.append('message', values.message.trim());
+
+        if (evidenceFile) {
+          formData.append('evidenceImage', evidenceFile);
+        }
+
+        await axios.post('http://localhost:5000/api/reports', formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        await Swal.fire({
+          icon: 'success',
+          title: 'Report Submitted!',
+          text: 'Your report has been sent to the admin for review.',
+          confirmButtonColor: '#059669',
+        });
+
+        resetForm();
+        setEvidenceFile(null);
+        setEvidencePreview(null);
+        navigate(-1);
+      } catch (error) {
+        console.error('Report submission error:', error);
+        Swal.fire({
+          icon: 'error',
+          title: 'Submission Failed',
+          text:
+            error.response?.data?.message ||
+            'Could not submit your report. Please check that the backend server is running.',
+          confirmButtonColor: '#ef4444',
+        });
+      } finally {
+        setIsSubmitting(false);
+      }
     },
   });
 
@@ -465,10 +468,11 @@ const ReportPage = () => {
 
             <button
               type="submit"
-              className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition flex items-center gap-2 cursor-pointer active:scale-[0.98]"
+              disabled={isSubmitting}
+              className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-300 text-white text-sm font-bold shadow-sm transition flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed active:scale-[0.98]"
             >
               <FiSend className="text-sm" />
-              Submit Report
+              {isSubmitting ? 'Sending...' : 'Submit Report'}
             </button>
           </div>
         </form>

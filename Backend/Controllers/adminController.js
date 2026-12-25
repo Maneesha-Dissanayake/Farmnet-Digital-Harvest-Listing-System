@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const User = require('../Model/userModel');
 const Advertisement = require('../Model/Advertiesetment');
 const Category = require('../Model/Category');
-const Report = require('../Model/report');
+const Report = require('../Model/Report');
 
 // 1. Get Dashboard Stats (Accurately counting valid roles)
 const getDashboardStats = async (req, res) => {
