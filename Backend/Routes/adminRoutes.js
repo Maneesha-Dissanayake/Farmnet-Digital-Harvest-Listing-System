@@ -1,9 +1,12 @@
 const express = require('express');
 const router = express.Router();
 const adminAuth = require('../Middleware/adminAuth');
+const { protect, authorizeRoles } = require('../Middleware/authMiddleware');
+const User = require('../Model/userModel');
 const {
   getDashboardStats,
   getAllUsers,
+  getUserById,
   updateUserStatus,
   getPendingAds,
   moderateAd,
@@ -11,7 +14,8 @@ const {
   addCategory,
   updateCategory,
   deleteCategory,
-  getChatAudits,
+  getAllReports,
+  handleReportAction,
   updateAdminPassword,
   getPlatformSummaryReport,
   getAnalytics,
@@ -27,50 +31,10 @@ router.get('/stats', getDashboardStats);
 
 // User Management Routes
 router.get('/users', getAllUsers);
+router.get('/users/:id', getUserById);
 router.put('/users/:id/:action', updateUserStatus);
 
-// Advertisement Moderation Routes
-router.get('/ads/pending', getPendingAds);
-router.put('/ads/:id/:action', moderateAd);
-
-// Category Management Routes
-router.get('/categories', getCategories);
-router.post('/categories', addCategory);
-router.put('/categories/:id', updateCategory);
-router.delete('/categories/:id', deleteCategory);
-
-// Chat Audits Route
-router.get('/chats', getChatAudits);
-
-// Admin Settings Routes (Profile & Password)
-router.get('/settings', getAdminSettings);
-router.put('/settings', updateAdminSettings);
-router.put('/settings/password', updateAdminPassword);
-
-// Platform Summary Report Route
-router.get('/reports/summary', getPlatformSummaryReport);
-
-// Analytics Route
-router.get('/analytics', getAnalytics);
-const { protect, authorizeRoles } = require('../Middleware/authMiddleware');
-const User = require('../Model/userModel');
-
-// @route   GET /api/admin/users
-// @desc    Get all registered users (Admin Only)
-// @access  Private/Admin
-router.get('/users', protect, authorizeRoles('admin'), async (req, res) => {
-  try {
-    const users = await User.find().select('-password');
-    res.status(200).json({
-      success: true,
-      count: users.length,
-      data: users,
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Server error' });
-  }
-});
-
+// Kept for backward compatibility if any frontend page calls /api/admin/user-status/:id
 // @route   PUT /api/admin/user-status/:id
 // @desc    Activate/Deactivate user account (Admin Only)
 // @access  Private/Admin
@@ -92,5 +56,28 @@ router.put('/user-status/:id', protect, authorizeRoles('admin'), async (req, res
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
+
+// Advertisement Moderation Routes
+router.get('/ads/pending', getPendingAds);
+router.put('/ads/:id/:action', moderateAd);
+
+// Category Management Routes (Admin only - used by CategorySetup.jsx)
+router.get('/categories', getCategories);
+router.post('/categories', addCategory);
+router.put('/categories/:id', updateCategory);
+router.delete('/categories/:id', deleteCategory);
+
+// Reports Routes (static /summary placed above parameterized /:id route)
+router.get('/reports', getAllReports);
+router.get('/reports/summary', getPlatformSummaryReport);
+router.put('/reports/:id/action', handleReportAction);
+
+// Admin Settings Routes (Profile & Password)
+router.get('/settings', getAdminSettings);
+router.put('/settings', updateAdminSettings);
+router.put('/settings/password', updateAdminPassword);
+
+// Analytics Route
+router.get('/analytics', getAnalytics);
 
 module.exports = router;
