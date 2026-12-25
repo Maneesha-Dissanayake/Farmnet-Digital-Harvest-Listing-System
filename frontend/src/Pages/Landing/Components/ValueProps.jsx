@@ -1,7 +1,10 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 
-// Imports React library
+// Imports React library and routing hook
 function ValueProps() {
+  const navigate = useNavigate();
+
   return (
     <section className="max-w-7xl mx-auto px-6 py-12 grid grid-cols-1 md:grid-cols-2 gap-8 font-sans">
       
@@ -33,9 +36,13 @@ function ValueProps() {
           </ul>
         </div>
 
-        <button className="bg-emerald-700 hover:bg-emerald-600 text-white px-6 py-3 rounded-xl font-semibold transition w-fit shadow-sm">
-          Start Selling Today
-        </button>
+        <button
+        type="button"
+        onClick={() => navigate('/register?role=seller')}
+        className="bg-emerald-700 hover:bg-emerald-600 text-white px-6 py-3 rounded-xl font-semibold transition w-fit shadow-sm cursor-pointer"
+      >
+        Start Selling Today
+      </button>
       </div>
 
       {/* Buyers Block */}
@@ -67,9 +74,13 @@ function ValueProps() {
         </div>
 
         {/* Buyer CTA button */}
-        <button className="border border-slate-300 hover:border-slate-400 text-slate-700 bg-white px-6 py-3 rounded-xl font-semibold transition w-fit">
-          Register as Buyer
-        </button>
+      <button
+        type="button"
+        onClick={() => navigate('/register?role=buyer')}
+        className="border border-slate-300 hover:border-slate-400 text-slate-700 bg-white px-6 py-3 rounded-xl font-semibold transition w-fit cursor-pointer"
+      >
+        Register as Buyer
+      </button>
       </div>
       
     </section>

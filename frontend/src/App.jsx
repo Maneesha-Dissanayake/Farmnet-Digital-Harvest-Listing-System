@@ -86,10 +86,11 @@ function App() {
         </Route>
 
         <Route element={<ProtectedRoute allowedRoles={['buyer', 'seller', 'admin']} />}>
-          <Route path="/listings/:id" element={<ProductDetails />} />
-          <Route path="/products/:id" element={<ProductDetails />} />
-          <Route path="/seller-profile" element={<PublicProfile />} />
-        </Route>
+        <Route path="/listings/:id" element={<ProductDetails />} />
+        <Route path="/products/:id" element={<ProductDetails />} />
+        <Route path="/seller-profile" element={<PublicProfile />} />
+        <Route path="/seller-profile/:id" element={<PublicProfile />} />
+      </Route>
 
         {/* Protected Admin Routes */}
         <Route element={<ProtectedRoute allowedRoles={['admin']} />}>

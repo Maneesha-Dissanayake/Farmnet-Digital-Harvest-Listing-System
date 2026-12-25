@@ -4,11 +4,21 @@ const Review = require('../Model/Review');
 // POST /api/reviews
 const createReview = async (req, res) => {
   try {
-    const { sellerId, rating, comment, userId, badge } = req.body;
+    const { sellerId, rating, comment, badge } = req.body;
 
-    // Checks token user first, then request body userId
-    const finalUserId =
-      (req.user && (req.user.id || req.user._id)) || userId || null;
+const finalUserId = req.user?._id || req.user?.id;
+
+if (!finalUserId) {
+  return res
+    .status(401)
+    .json({ message: 'Authentication required. Please log in as a buyer.' });
+}
+
+if (String(sellerId) === String(finalUserId)) {
+  return res
+    .status(400)
+    .json({ message: 'You cannot review your own profile.' });
+}
 
     if (!sellerId || rating === undefined || !comment) {
       return res

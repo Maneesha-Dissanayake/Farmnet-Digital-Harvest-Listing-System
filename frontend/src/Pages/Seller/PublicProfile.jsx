@@ -88,11 +88,22 @@ useEffect(() => {
           comment: newComment
         };
 
-        // Instantly update UI by placing the new review at the top of the list
-        setSeller(prev => ({
-          ...prev,
-          reviews: [formattedReview, ...prev.reviews]
-        }));
+        setSeller(prev => {
+  const prevReviews = prev?.reviews || [];
+  const nextCount = (prev?.reviewCount ?? prevReviews.length) + 1;
+  const prevAvg = Number(prev?.rating) || 0;
+  const nextRating =
+    prevReviews.length === 0
+      ? Number(newRating)
+      : Number(((prevAvg * prevReviews.length + Number(newRating)) / nextCount).toFixed(1));
+
+  return {
+    ...prev,
+    rating: nextRating,
+    reviewCount: nextCount,
+    reviews: [formattedReview, ...prevReviews]
+  };
+});
 
         // Close modal and reset input values
         setIsRatingModalOpen(false);
