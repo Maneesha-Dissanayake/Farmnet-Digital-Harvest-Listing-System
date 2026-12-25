@@ -10,7 +10,9 @@ import {
   FiUser, 
   FiLogOut,
   FiMenu,
-  FiX
+  FiX,
+  FiFlag,
+  FiChevronRight
 } from 'react-icons/fi';
 
 // 1. Import your transparent FarmNet Logo image
@@ -162,39 +164,89 @@ function Sidebar() {
           </nav>
         </div>
 
-        {/* Bottom Profile & Logout Section */}
-        <div className="pt-4 border-t border-white/10 space-y-1.5">
-          {/* My Profile */}
+        {/* Bottom Section Report Button and Profile & Logout */}
+        <div className="space-y-4">
+          {/* NEW: Attractive Report Button */}
           <NavLink
-            to="/profile"
+            to="/report"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
+              `group flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition-all duration-200 ${
                 isActive
-                  ? 'bg-emerald-600 text-white shadow-md'
-                  : 'text-[#E0E3E5] hover:bg-white/10 hover:text-white'
+                  ? 'bg-amber-500 border-amber-400 text-gray-950 shadow-md shadow-amber-950/40'
+                  : 'bg-amber-500/10 border-amber-400/25 text-amber-300 hover:bg-amber-500/20 hover:border-amber-400/40 hover:text-amber-200'
               }`
             }
           >
             {({ isActive }) => (
               <>
-                <span className={isActive ? 'text-white' : 'text-[#E0E3E5]'}>
-                  <FiUser className="text-lg" />
-                </span>
-                <span className="text-[13.5px]">My Profile</span>
+                <div className="flex items-center space-x-3">
+                  <span
+                    className={`p-1.5 rounded-lg transition-colors ${
+                      isActive
+                        ? 'bg-gray-950/15 text-gray-950'
+                        : 'bg-amber-500/20 text-amber-300 group-hover:bg-amber-500/30'
+                    }`}
+                  >
+                    <FiFlag className="text-sm" />
+                  </span>
+                  <div className="leading-tight">
+                    <span className="block text-[13.5px] font-bold">Report an Issue</span>
+                    <span
+                      className={`block text-[10.5px] font-medium ${
+                        isActive ? 'text-gray-900/80' : 'text-amber-200/70'
+                      }`}
+                    >
+                      Alert FarmNet admin
+                    </span>
+                  </div>
+                </div>
+
+                <FiChevronRight
+                  className={`text-base transition-transform duration-200 group-hover:translate-x-0.5 ${
+                    isActive ? 'text-gray-950' : 'text-amber-300/80'
+                  }`}
+                />
               </>
             )}
           </NavLink>
 
-          {/* Log Out */}
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-bold text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors duration-150 text-left"
-          >
-            <FiLogOut className="text-lg text-red-400" />
-            <span className="text-[13.5px]">Log Out</span>
-          </button>
+          {/* Bottom Profile & Logout Section  */}
+          <div className="pt-4 border-t border-white/10 space-y-1.5">
+            <div className="pt-4 border-t border-white/10 space-y-1.5">
+            {/* My Profile */}
+            <NavLink
+              to="/profile"
+              onClick={handleNavClick}
+              className={({ isActive }) =>
+                `flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
+                  isActive
+                    ? 'bg-emerald-600 text-white shadow-md'
+                    : 'text-[#E0E3E5] hover:bg-white/10 hover:text-white'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span className={isActive ? 'text-white' : 'text-[#E0E3E5]'}>
+                    <FiUser className="text-lg" />
+                  </span>
+                  <span className="text-[13.5px]">My Profile</span>
+                </>
+              )}
+            </NavLink>
+
+            {/* Log Out */}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-bold text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors duration-150 text-left cursor-pointer"
+            >
+              <FiLogOut className="text-lg text-red-400" />
+              <span className="text-[13.5px]">Log Out</span>
+            </button>
+            </div>
+          </div>
         </div>
 
       </aside>
