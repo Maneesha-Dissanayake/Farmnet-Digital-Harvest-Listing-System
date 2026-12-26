@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import Sidebar from './Components/AdminSidebar';
+import { useNavigate } from 'react-router-dom';
 import AdminGlobalSearch, { AdminNotificationBell } from './Components/AdminGlobalSearch';
 import { Flag, CheckCircle, Eye, Ban, Trash2 } from 'lucide-react';
 
 const API_BASE_URL = 'http://localhost:5000';
 
 const ReportUpdate = () => {
+  const navigate = useNavigate();
   const [reports, setReports] = useState([]);
   const [filterStatus, setFilterStatus] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
@@ -70,7 +72,7 @@ const ReportUpdate = () => {
 
   const query = searchTerm.trim().toLowerCase();
 
-  // Filter reports by status and search input (synced with AdminGlobalSearch)
+  // Filter reports by status and search input 
   const filteredReports = reports.filter((rep) => {
     const reporterName =
       rep.reporter?.fullName || rep.reporter?.username || rep.reporter?.email || '';
@@ -168,9 +170,10 @@ const ReportUpdate = () => {
                   return (
                     <div
                       key={report._id || index}
+                      onClick={() => report._id && navigate(`/reports/${report._id}`)}
                       className={`flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 ${
                         index !== filteredReports.length - 1 ? 'border-b border-gray-100' : ''
-                      } hover:bg-gray-50 transition-colors rounded-lg`}
+                      } hover:bg-gray-50 transition-colors rounded-lg cursor-pointer`}
                     >
                       {/* Left Side: Report Details */}
                       <div className="flex flex-col gap-1 min-w-0">
@@ -208,9 +211,11 @@ const ReportUpdate = () => {
                         </p>
                       </div>
 
-                      {/* Right Side: Action Buttons */}
+                      {/* Right Side Action Buttons */}
                       {report.status !== 'Resolved' ? (
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <div 
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex flex-wrap items-center gap-2 shrink-0">
                           {report.itemType === 'Advertisement' && (
                             <button
                               type="button"

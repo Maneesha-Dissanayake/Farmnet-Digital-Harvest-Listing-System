@@ -17,7 +17,8 @@ import Dashboard from './Pages/Seller/Dashboard';
 import PostAdvertesetment from './Pages/Seller/PostAdvertesetment';
 import PublicProfile from './Pages/Seller/PublicProfile';
 import EditAdvertisement from './Pages/Seller/EditAdvertisement';
-
+import ReportPage from './Pages/ReportPage';
+import ReportDetail from './Pages/ReportDetail';
 
 //Admin Management modules
 import AdminDashboard from './Pages/Admin/AdminDashboard';
@@ -106,6 +107,8 @@ function App() {
           <Route path="/listings/:id" element={<ProductDetails />} />
           <Route path="/products/:id" element={<ProductDetails />} />
           <Route path="/seller-profile" element={<PublicProfile />} />
+          <Route path="/report" element={<ReportPage />} />
+          <Route path="/reports/:id" element={<ReportDetail />} />
         </Route>
 
         {/* Protected Admin Routes */}

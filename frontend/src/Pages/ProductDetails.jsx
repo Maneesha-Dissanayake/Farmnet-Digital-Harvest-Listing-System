@@ -134,16 +134,6 @@ const ProductDetails = () => {
     String(currentUserId) === String(sellerId) &&
     currentUserRole === 'seller'
   );
-  const sellerId = product.seller_id?._id || product.seller_id;
-
-  console.log("PRODUCT DATA:", product);
-  console.log("PRODUCT SELLER DATA:", product.seller_id);
-  console.log("SELLER ID:", sellerId);
-  const isOwner = Boolean(
-    currentUserId && 
-    sellerId && 
-    currentUserId === sellerId && 
-    currentUserRole === 'seller');
   const isAdmin = currentUserRole === 'admin';
   const hasSidebar = isOwner || isAdmin;
 
@@ -163,17 +153,27 @@ const ProductDetails = () => {
   const sellerLocation = sellerObj?.farmAddress || sellerObj?.district || product.district || 'Sri Lanka';
   const sellerPhone = sellerObj?.contactNumber || sellerObj?.phone || '';
   const sellerAvatar = sellerObj?.profileImage || sellerObj?.avatar || '';
-  const sellerName = product.seller_id?.fullName ||
-    product.seller_id?.username ||
-    product.seller_id?.name ||
-   'Verified Cultivator';
 
    console.log("SELLER NAME:", sellerName);
    console.log("SELLER OBJECT:", product.seller_id);
 
-  const sellerLocation = product.seller_id?.farmAddress || product.district || 'Sri Lanka';
-  const sellerPhone = product.seller_id?.contactNumber;
-  const sellerAvatar = product.seller_id?.profileImage;
+  const handleReportListing = () => {
+    const token = localStorage.getItem('token');
+    const targetState = {
+      itemType: 'Advertisement',
+      reportedItem: product?._id || id,
+      listingTitle: product?.title,
+      sellerName: product?.seller?.name || product?.seller_id?.fullName,
+    };
+
+    if (!token) {
+      navigate('/login', { state: { from: '/report', reportContext: targetState } });
+      return;
+    }
+
+    navigate('/report', { state: targetState });
+  };
+
 
   return (
     <div className={`flex w-full font-sans ${hasSidebar ? 'h-screen overflow-hidden flex-row bg-gray-50' : 'min-h-screen overflow-x-hidden flex-col bg-white'}`}>
@@ -515,7 +515,7 @@ const ProductDetails = () => {
                 <div className="text-center pt-1">
                   <button
                     type="button"
-                    onClick={() => alert('Listing reported for moderation review.')}
+                    onClick={handleReportListing} 
                     className="inline-flex items-center text-xs font-medium text-gray-400 hover:text-gray-600 transition cursor-pointer"
                   >
                     <FiAlertCircle className="mr-1.5 text-sm" />

@@ -9,16 +9,30 @@ const reportSchema = new mongoose.Schema(
     },
     reportedItem: {
       type: mongoose.Schema.Types.ObjectId,
-      required: true, // Can be User ID, Ad ID, or Chat ID
+      required: false,
+      default: null,
     },
     itemType: {
       type: String,
       enum: ['User', 'Advertisement', 'Chat'],
       required: true,
     },
+    reporterRole: {
+      type: String,
+      enum: ['buyer', 'seller'],
+    },
     reason: {
       type: String,
       required: true,
+    },
+    message: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+    },
+    evidenceImage: {
+      type: String,
+      default: null,
     },
     status: {
       type: String,
@@ -28,9 +42,9 @@ const reportSchema = new mongoose.Schema(
     adminAction: {
       type: String,
       default: 'None',
-    }
+    },
   },
   { timestamps: true }
 );
 
-module.exports = mongoose.model('Report', reportSchema);
+module.exports = mongoose.models.Report || mongoose.model('Report', reportSchema);
