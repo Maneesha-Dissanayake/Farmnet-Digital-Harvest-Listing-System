@@ -249,12 +249,14 @@ function PublicProfile({ showNav = true }) {
           <div className="lg:col-span-8 space-y-6 pt-4 lg:pt-16">
 
             {/* About seller bio card */}
-            <div className="bg-white border border-slate-200 rounded-[24px] p-8 shadow-sm">
-              <h2 className="text-xl font-bold text-slate-900 mb-3">About {seller?.name ? `${seller.name}'s Harvest` : "Seller"}</h2>
-              <p className="text-slate-600 text-sm md:text-base leading-relaxed">
-                {seller?.about}
-              </p>
-            </div>
+          <div className="bg-white border border-slate-200 rounded-[24px] p-8 shadow-sm">
+            <h2 className="text-xl font-bold text-slate-900 mb-3">
+              About {(seller?.fullName || seller?.name) ? `${seller.fullName || seller.name}'s Harvest` : "Seller"}
+            </h2>
+            <p className="text-slate-600 text-sm md:text-base leading-relaxed whitespace-pre-line">
+              {seller?.about || "This seller hasn't added a description about their farm yet."}
+            </p>
+          </div>
 
             {/* Buyer reviews list card */}
             <div className="bg-white border border-slate-200 rounded-[24px] p-8 shadow-sm space-y-6">
