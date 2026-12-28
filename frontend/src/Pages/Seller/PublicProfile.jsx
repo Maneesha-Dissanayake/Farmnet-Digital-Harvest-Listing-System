@@ -145,6 +145,23 @@ function PublicProfile({ showNav = true }) {
     );
   }
 
+  const handleReportListing = () => {
+    const token = localStorage.getItem('token');
+    const targetState = {
+      itemType: 'Advertisement',
+      reportedItem: product?._id || id,
+      listingTitle: product?.title,
+      sellerName: product?.seller?.name || product?.seller_id?.fullName,
+    };
+
+    if (!token) {
+      navigate('/login', { state: { from: '/report', reportContext: targetState } });
+      return;
+    }
+
+    navigate('/report', { state: targetState });
+  };
+
   return (
     // Public profile page container
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 relative">
@@ -221,7 +238,9 @@ function PublicProfile({ showNav = true }) {
             )}
 
             {/* Report profile button */}
-            <button className="w-full border border-red-200 text-red-600 hover:bg-red-50 py-2.5 rounded-xl text-xs font-semibold transition">
+            <button 
+             onclick={handleReportListing}
+             className="w-full border border-red-200 text-red-600 hover:bg-red-50 py-2.5 rounded-xl text-xs font-semibold transition">
               ⚠ Report Profile
             </button>
           </div>
