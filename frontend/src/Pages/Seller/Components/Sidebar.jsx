@@ -29,6 +29,10 @@ function Sidebar() {
     }
   };
 
+  const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
+  const sellerId = currentUser.id || currentUser._id;
+  const publicProfilePath = sellerId? `/dashboard/public-profile/${sellerId}`: '/dashboard/public-profile';
+
   // Top Main Navigation Links
   const navItems = [
     { 
@@ -49,12 +53,12 @@ function Sidebar() {
     },
     { 
       name: 'View My Public Profile', 
-      path: '/public-profile', 
+      path: publicProfilePath, 
       icon: <FiGlobe className="text-lg" /> 
     },
     { 
       name: 'About Us', 
-      path: '/about', 
+      path: '/dashboard/about', 
       icon: <FiInfo className="text-lg" /> 
     },
   ];

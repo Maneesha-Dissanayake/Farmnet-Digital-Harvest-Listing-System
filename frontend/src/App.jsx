@@ -99,11 +99,19 @@ function App() {
           <Route path="/post-advertisement" element={<PostAdvertesetment />} />
           <Route path="/edit-advertisement/:id" element={<EditAdvertisement />} />
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/dashboard/about" element={<About showNav={false} />} />
+          <Route path="/dashboard/public-profile" element={<PublicProfile showNav={false} />} />
+          <Route path="/dashboard/public-profile/:id" element={<PublicProfile showNav={false} />} />
           <Route path="/seller-profile/:id" element={<PublicProfile />} />
           <Route path="/seller-chat" element={<ChatPage />} />
         </Route>
 
         <Route element={<ProtectedRoute allowedRoles={['buyer', 'seller', 'admin']} />}>
+        <Route path="/listings/:id" element={<ProductDetails />} />
+        <Route path="/products/:id" element={<ProductDetails />} />
+        <Route path="/seller-profile" element={<PublicProfile />} />
+        <Route path="/seller-profile/:id" element={<PublicProfile />} />
+      </Route>
           <Route path="/listings/:id" element={<ProductDetails />} />
           <Route path="/products/:id" element={<ProductDetails />} />
           <Route path="/seller-profile" element={<PublicProfile />} />

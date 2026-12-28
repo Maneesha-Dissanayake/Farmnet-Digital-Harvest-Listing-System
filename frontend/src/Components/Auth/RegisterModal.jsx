@@ -1,6 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import AuthBrandPanel from '../../Components/Auth/AuthBrandPanel';
 import bgImage from '../../Assets/Images/banner-bg.png';
 
@@ -9,7 +9,18 @@ import bgImage from '../../Assets/Images/banner-bg.png';
 
 export default function Register() {
   const navigate = useNavigate();
-  const [role, setRole] = useState('seller'); // 'seller' | 'buyer'
+  const location = useLocation();
+
+  const getRoleFromSearch = (search) => {
+    const param = new URLSearchParams(search).get('role');
+    return param === 'buyer' ? 'buyer' : 'seller';
+  };
+
+  const [role, setRole] = useState(() => getRoleFromSearch(location.search)); // 'seller' | 'buyer'
+
+  useEffect(() => {
+    setRole(getRoleFromSearch(location.search));
+  }, [location.search]);
   const [profilePreview, setProfilePreview] = useState(null);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
