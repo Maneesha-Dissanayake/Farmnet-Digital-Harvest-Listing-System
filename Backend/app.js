@@ -11,6 +11,8 @@ const authRoutes = require("./Routes/authRoutes");
 const adminRoutes = require("./Routes/adminRoutes");
 const reviewRoutes = require('./Routes/reviewRoutes');
 const sellerRoutes = require("./Routes/sellerRoutes");
+const subscriberRoutes = require('./Routes/subscriberRoutes');
+
 
 const app = express();
 const server = http.createServer(app);
@@ -109,6 +111,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/sellers", sellerRoutes);
+app.use('/api/subscribers', subscriberRoutes);
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({ status: "ok", message: "FarmNet API is live" });
