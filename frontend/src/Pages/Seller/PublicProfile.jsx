@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import React, { useState, useEffect, } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import Nav from '../../Components/Nav';
 import Footer from '../Landing/Components/Footer';
 import pubsellerimage from '../../Assets/pubsellerimage.png';
@@ -7,6 +7,7 @@ import pubsellerimage from '../../Assets/pubsellerimage.png';
 function PublicProfile({ showNav = true }) {
   // Extracts seller ID from URL parameters
   const { id } = useParams();
+  const navigate = useNavigate();
 
   const [seller, setSeller] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -148,10 +149,10 @@ function PublicProfile({ showNav = true }) {
   const handleReportListing = () => {
     const token = localStorage.getItem('token');
     const targetState = {
-      itemType: 'Advertisement',
-      reportedItem: product?._id || id,
-      listingTitle: product?.title,
-      sellerName: product?.seller?.name || product?.seller_id?.fullName,
+      itemType: 'seller',
+      reportedItem: seller?._id || id,
+      listingTitle: seller?.title,
+      sellerName: seller?.seller?.name || seller?.seller_id?.fullName,
     };
 
     if (!token) {
@@ -239,7 +240,7 @@ function PublicProfile({ showNav = true }) {
 
             {/* Report profile button */}
             <button 
-             onclick={handleReportListing}
+             onClick={handleReportListing}
              className="w-full border border-red-200 text-red-600 hover:bg-red-50 py-2.5 rounded-xl text-xs font-semibold transition">
               ⚠ Report Profile
             </button>
