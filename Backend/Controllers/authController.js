@@ -205,10 +205,11 @@ exports.updateUserProfile = async (req, res) => {
     }
 
     // Update editable fields
-    if (req.body.fullName !== undefined) user.fullName = req.body.fullName;
-    if (req.body.username !== undefined) user.username = req.body.username;
-    if (req.body.email !== undefined) user.email = req.body.email.toLowerCase();
-    if (req.body.contactNumber !== undefined) user.contactNumber = req.body.contactNumber;
+    if (req.body.fullName !== undefined) user.fullName = req.body.fullName.trim();
+    if (req.body.username !== undefined) user.username = req.body.username.trim();
+    if (req.body.farmAddress !== undefined) user.farmAddress = req.body.farmAddress.trim();
+    if (req.body.contactNumber !== undefined) user.contactNumber = req.body.contactNumber.trim();
+    if (req.body.about !== undefined) user.about = req.body.about.trim();
 
     const updatedUser = await user.save();
 
@@ -221,6 +222,7 @@ exports.updateUserProfile = async (req, res) => {
         fullName: updatedUser.fullName,
         username: updatedUser.username,
         contactNumber: updatedUser.contactNumber,
+        about: updatedUser.about,
         profileImage: updatedUser.profileImage || '',
         displayName: updatedUser.fullName || updatedUser.username || updatedUser.email,
       },

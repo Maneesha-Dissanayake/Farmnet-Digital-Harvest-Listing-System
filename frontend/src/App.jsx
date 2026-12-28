@@ -19,6 +19,7 @@ import PublicProfile from './Pages/Seller/PublicProfile';
 import EditAdvertisement from './Pages/Seller/EditAdvertisement';
 import ReportPage from './Pages/ReportPage';
 import ReportDetail from './Pages/ReportDetail';
+import EditSellerProfile from './Pages/Seller/EditSellerProfile';
 
 //Admin Management modules
 import AdminDashboard from './Pages/Admin/AdminDashboard';
@@ -101,6 +102,7 @@ function App() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/seller-profile/:id" element={<PublicProfile />} />
           <Route path="/seller-chat" element={<ChatPage />} />
+          <Route path="/seller/edit-profile" element={<EditSellerProfile />} />
         </Route>
 
         <Route element={<ProtectedRoute allowedRoles={['buyer', 'seller', 'admin']} />}>

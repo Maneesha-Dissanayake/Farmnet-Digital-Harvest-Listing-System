@@ -216,7 +216,7 @@ function Sidebar() {
             <div className="pt-4 border-t border-white/10 space-y-1.5">
             {/* My Profile */}
             <NavLink
-              to="/profile"
+              to="/seller/edit-profile"
               onClick={handleNavClick}
               className={({ isActive }) =>
                 `flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
