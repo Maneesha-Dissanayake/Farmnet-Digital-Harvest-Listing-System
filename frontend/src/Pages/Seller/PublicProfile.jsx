@@ -1,13 +1,16 @@
 import React, { useState, useEffect, } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import Nav from '../../Components/Nav';
 import Footer from '../Landing/Components/Footer';
+import Sidebar from './Components/Sidebar';
 import pubsellerimage from '../../Assets/pubsellerimage.png';
 
 function PublicProfile({ showNav = true }) {
   // Extracts seller ID from URL parameters
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isSellerView = location.pathname.startsWith('/dashboard/public-profile');
 
   const [seller, setSeller] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -124,24 +127,30 @@ function PublicProfile({ showNav = true }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col">
-        {showNav && <Nav />}
-        <div className="flex-1 flex items-center justify-center text-slate-500 font-medium">
-          Loading seller profile...
+      <div className={isSellerView ? "flex min-h-screen bg-slate-50 w-full" : "min-h-screen bg-slate-50 flex flex-col"}>
+        {isSellerView && <Sidebar />}
+        <div className="flex-1 flex flex-col min-h-screen">
+          {showNav && !isSellerView && <Nav />}
+          <div className="flex-1 flex items-center justify-center text-slate-500 font-medium">
+            Loading seller profile...
+          </div>
+          {!isSellerView && <Footer />}
         </div>
-        <Footer />
       </div>
     );
   }
 
   if (!seller) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col">
-        {showNav && <Nav />}
-        <div className="flex-1 flex items-center justify-center text-slate-600 font-medium">
-          Seller profile not found.
+      <div className={isSellerView ? "flex min-h-screen bg-slate-50 w-full" : "min-h-screen bg-slate-50 flex flex-col"}>
+        {isSellerView && <Sidebar />}
+        <div className="flex-1 flex flex-col min-h-screen">
+          {showNav && !isSellerView && <Nav />}
+          <div className="flex-1 flex items-center justify-center text-slate-600 font-medium">
+            Seller profile not found.
+          </div>
+          {!isSellerView && <Footer />}
         </div>
-        <Footer />
       </div>
     );
   }
@@ -165,9 +174,12 @@ function PublicProfile({ showNav = true }) {
 
   return (
     // Public profile page container
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 relative">
-      {/* Navigation Bar */}
-      {showNav && <Nav />}
+    <div className={isSellerView ? "flex min-h-screen bg-slate-50 font-sans text-slate-900 w-full" : "min-h-screen bg-slate-50 font-sans text-slate-900 relative"}>
+      {isSellerView && <Sidebar />}
+
+      <div className="flex-1 flex flex-col min-w-0 relative">
+        {/* Navigation Bar */}
+        {showNav && !isSellerView && <Nav />}
 
       {/* Scenic Banner Image */}
       <div className="w-full h-64 md:h-80 overflow-hidden relative shadow-inner bg-slate-200">
@@ -200,10 +212,10 @@ function PublicProfile({ showNav = true }) {
                 )}
               </div>
               <h1 className="text-xl font-bold text-slate-900 flex items-center gap-1.5">
-                {seller?.name} {seller?.isVerified && <span className="text-emerald-600 text-sm" title="Verified Seller">✔</span>}
+                {seller?.name} {!isSellerView && seller?.isVerified && <span className="text-emerald-600 text-sm" title="Verified Seller">✔</span>}
               </h1>
               <p className="text-xs tracking-wider font-semibold text-slate-500 uppercase mt-1">
-                {seller?.badge || 'PREMIUM ORGANIC SELLER'}
+                {isSellerView ? 'SELLER' : (seller?.badge || 'PREMIUM ORGANIC SELLER')}
               </p>
             </div>
 
@@ -238,12 +250,15 @@ function PublicProfile({ showNav = true }) {
               </div>
             )}
 
-            {/* Report profile button */}
-            <button 
-             onClick={handleReportListing}
-             className="w-full border border-red-200 text-red-600 hover:bg-red-50 py-2.5 rounded-xl text-xs font-semibold transition">
-              ⚠ Report Profile
-            </button>
+            {/* Report profile button (Buyer only) */}
+            {!isSellerView && (
+              <button
+                onClick={handleReportListing}
+                className="w-full border border-red-200 text-red-600 hover:bg-red-50 py-2.5 rounded-xl text-xs font-semibold transition"
+              >
+                ⚠ Report Profile
+              </button>
+            )}
           </div>
 
           {/* Right column: About and reviews section */}
@@ -300,14 +315,17 @@ function PublicProfile({ showNav = true }) {
                 )}
               </div>
               {/* Trigger button for rating submission modal */}
-              <div className="pt-4 border-t border-slate-100">
-                <button
-                  onClick={() => setIsRatingModalOpen(true)}
-                  className="bg-emerald-700 hover:bg-emerald-600 text-white px-6 py-3 rounded-xl font-semibold transition text-sm shadow-sm flex items-center gap-2"
-                >
-                  Give Seller Rating →
-                </button>
-              </div>
+              {/* Trigger button for rating submission modal (Buyer only) */}
+              {!isSellerView && (
+                <div className="pt-4 border-t border-slate-100">
+                  <button
+                    onClick={() => setIsRatingModalOpen(true)}
+                    className="bg-emerald-700 hover:bg-emerald-600 text-white px-6 py-3 rounded-xl font-semibold transition text-sm shadow-sm flex items-center gap-2"
+                  >
+                    Give Seller Rating →
+                  </button>
+                </div>
+              )}
 
             </div>
 
@@ -386,7 +404,8 @@ function PublicProfile({ showNav = true }) {
       )}
 
       {/* Footer */}
-      <Footer />
+        {!isSellerView && <Footer />}
+      </div>
     </div>
   );
 }
