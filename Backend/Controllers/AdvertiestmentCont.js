@@ -1,4 +1,3 @@
-
 const Advertiesetment = require('../Model/Advertiesetment');
 const { deleteFromCloudinary } = require('../utils/cloudinary');
 const Category = require('../Model/Category');
@@ -232,6 +231,7 @@ const updateAdvertisement = async (req, res) => {
         acceptsBids: acceptsBids === 'true' || acceptsBids === true,
         images: finalImages,
         status: 'pending', // Re-routes to Admin Review queue
+        moderationReason: '', // Clear previous hide/reject reason on resubmission
       },
       { new: true, runValidators: true }
     );

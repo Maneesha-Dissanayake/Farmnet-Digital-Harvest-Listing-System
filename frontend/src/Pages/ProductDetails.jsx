@@ -10,12 +10,47 @@ import {
   FiBox,
   FiAward,
   FiArrowLeft,
-  FiPhone
+  FiPhone,
+  FiEyeOff,
+  FiTrash2,
+  FiXCircle
 } from 'react-icons/fi';
 import Nav from '../Components/Nav';
 import Swal from 'sweetalert2';
 import Sidebar from './Seller/Components/Sidebar';
 import AdminSidebar from './Admin/Components/AdminSidebar';
+
+const normalizeStatus = (status) => {
+  const s = String(status || '').trim().toLowerCase();
+  if (s === 'approved' || s === 'active') return 'approved';
+  if (s === 'hidden') return 'hidden';
+  if (s === 'rejected') return 'rejected';
+  if (s === 'pending' || s === '') return 'pending';
+  return 'other';
+};
+
+const STATUS_BADGE_META = {
+  pending: {
+    label: 'Pending',
+    className: 'bg-amber-100 text-amber-800 border-amber-200'
+  },
+  approved: {
+    label: 'Live',
+    className: 'bg-emerald-100 text-emerald-800 border-emerald-200'
+  },
+  hidden: {
+    label: 'Hidden',
+    className: 'bg-slate-200 text-slate-800 border-slate-300'
+  },
+  rejected: {
+    label: 'Rejected',
+    className: 'bg-red-100 text-red-700 border-red-200'
+  },
+  other: {
+    label: 'Other',
+    className: 'bg-gray-100 text-gray-700 border-gray-200'
+  }
+};
 
 const ProductDetails = () => {
   const { id } = useParams();
@@ -27,6 +62,7 @@ const ProductDetails = () => {
   const [selectedImage, setSelectedImage] = useState('');
   const [currentUserId, setCurrentUserId] = useState(null);
   const [currentUserRole, setCurrentUserRole] = useState(null);
+  const [adminProcessing, setAdminProcessing] = useState(false);
 
   // Read referring category if passed from marketplace
   const cameFromCategory = location.state?.category;
@@ -137,6 +173,9 @@ const ProductDetails = () => {
   const isAdmin = currentUserRole === 'admin';
   const hasSidebar = isOwner || isAdmin;
 
+  const statusKey = normalizeStatus(product.status);
+  const statusMeta = STATUS_BADGE_META[statusKey] || STATUS_BADGE_META.other;
+
   // Process images and metadata
   const displayImages = (product.images || []).slice(0, 5);
   const activeMainImage =
@@ -154,8 +193,146 @@ const ProductDetails = () => {
   const sellerPhone = sellerObj?.contactNumber || sellerObj?.phone || '';
   const sellerAvatar = sellerObj?.profileImage || sellerObj?.avatar || '';
 
-   console.log("SELLER NAME:", sellerName);
-   console.log("SELLER OBJECT:", product.seller_id);
+  console.log("SELLER NAME:", sellerName);
+  console.log("SELLER OBJECT:", product.seller_id);
+
+  // Navigate to admin user details view for admins, public seller profile for buyers/sellers
+  const handleSellerCardClick = () => {
+    if (isAdmin) {
+      // Confirm this route matches your admin single-user route in App.js
+      if (sellerId) {
+        navigate(`/admin/users/${sellerId}`);
+      } else {
+        navigate('/admin/users');
+      }
+      return;
+    }
+
+    if (sellerId) {
+      navigate(`/seller-profile/${sellerId}`);
+    } else {
+      navigate('/seller-profile');
+    }
+  };
+
+  // Admin moderation actions synced with listing status
+  const handleAdminAction = async (action) => {
+    const token = localStorage.getItem('token');
+    const authConfig = { headers: { Authorization: `Bearer ${token}` } };
+
+    if (action === 'approve' || action === 'restore') {
+      try {
+        setAdminProcessing(true);
+        await axios.put(
+          `http://localhost:5000/api/admin/ads/${product._id}/approve`,
+          {},
+          authConfig
+        );
+        await Swal.fire(
+          action === 'restore' ? 'Restored!' : 'Approved!',
+          'The ad is now live on the marketplace.',
+          'success'
+        );
+        navigate('/admin/ads');
+      } catch (err) {
+        Swal.fire('Error', err.response?.data?.message || 'Could not approve listing.', 'error');
+      } finally {
+        setAdminProcessing(false);
+      }
+      return;
+    }
+
+    if (action === 'hide') {
+      const confirm = await Swal.fire({
+        title: 'Hide Advertisement?',
+        text: 'This listing will be removed from public view immediately. You can restore it later.',
+        input: 'textarea',
+        inputLabel: 'Reason (optional)',
+        inputPlaceholder: 'Enter a note explaining why this ad is hidden...',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#475569',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: 'Yes, Hide'
+      });
+      if (!confirm.isConfirmed) return;
+
+      try {
+        setAdminProcessing(true);
+        await axios.put(
+          `http://localhost:5000/api/admin/ads/${product._id}/hide`,
+          { moderationReason: typeof confirm.value === 'string' ? confirm.value.trim() : '' },
+          authConfig
+        );
+        await Swal.fire('Hidden', 'The ad has been hidden from the marketplace.', 'info');
+        navigate('/admin/ads');
+      } catch (err) {
+        Swal.fire('Error', err.response?.data?.message || 'Could not hide listing.', 'error');
+      } finally {
+        setAdminProcessing(false);
+      }
+      return;
+    }
+
+    if (action === 'reject') {
+      const confirm = await Swal.fire({
+        title: 'Reject Advertisement?',
+        text: 'This listing will be marked as rejected and kept off the marketplace.',
+        input: 'textarea',
+        inputLabel: 'Reason (optional)',
+        inputPlaceholder: 'Enter a note explaining why this ad is rejected...',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: 'Yes, Reject'
+      });
+      if (!confirm.isConfirmed) return;
+
+      try {
+        setAdminProcessing(true);
+        await axios.put(
+          `http://localhost:5000/api/admin/ads/${product._id}/reject`,
+          { moderationReason: typeof confirm.value === 'string' ? confirm.value.trim() : '' },
+          authConfig
+        );
+        await Swal.fire('Rejected', 'The ad has been rejected.', 'info');
+        navigate('/admin/ads');
+      } catch (err) {
+        Swal.fire('Error', err.response?.data?.message || 'Could not reject listing.', 'error');
+      } finally {
+        setAdminProcessing(false);
+      }
+      return;
+    }
+
+    if (action === 'delete') {
+      const confirm = await Swal.fire({
+        title: 'Delete Permanently?',
+        text: 'This will permanently delete the listing and its images. This action cannot be undone.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: 'Yes, Delete'
+      });
+      if (!confirm.isConfirmed) return;
+
+      try {
+        setAdminProcessing(true);
+        await axios.delete(
+          `http://localhost:5000/api/admin/ads/${product._id}`,
+          authConfig
+        );
+        await Swal.fire('Deleted', 'The listing has been permanently deleted.', 'success');
+        navigate('/admin/ads');
+      } catch (err) {
+        Swal.fire('Error', err.response?.data?.message || 'Could not delete listing.', 'error');
+      } finally {
+        setAdminProcessing(false);
+      }
+    }
+  };
 
   const handleReportListing = () => {
     const token = localStorage.getItem('token');
@@ -173,7 +350,6 @@ const ProductDetails = () => {
 
     navigate('/report', { state: targetState });
   };
-
 
   return (
     <div className={`flex w-full font-sans ${hasSidebar ? 'h-screen overflow-hidden flex-row bg-gray-50' : 'min-h-screen overflow-x-hidden flex-col bg-white'}`}>
@@ -195,7 +371,7 @@ const ProductDetails = () => {
       {/* Main Container */}
       <main className={`flex-1 w-full ${hasSidebar ? 'h-screen overflow-y-auto overflow-x-hidden min-w-0 p-6 sm:p-8 lg:p-10' : 'px-4 sm:px-8 lg:px-12 2xl:px-16 py-6 sm:py-8'}`}>
         {/* Dynamic Breadcrumb */}
-        <div className="flex items-center justify-between mb-6 sm:mb-8">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-6 sm:mb-8">
           <nav className="flex items-center space-x-2 text-xs sm:text-sm font-medium text-gray-500">
             {isAdmin ? (
               <Link to="/admin/ads" className="hover:text-emerald-700 transition flex items-center gap-1 font-semibold">
@@ -231,9 +407,14 @@ const ProductDetails = () => {
           </nav>
 
           {isAdmin ? (
-            <span className="text-xs font-bold bg-purple-100 text-purple-800 px-3 py-1 rounded-full border border-purple-200">
-              Admin Moderation View
-            </span>
+            <div className="flex items-center gap-2">
+              <span className={`text-xs font-bold px-3 py-1 rounded-full border ${statusMeta.className}`}>
+                {statusKey === 'other' ? product.status || statusMeta.label : statusMeta.label}
+              </span>
+              <span className="text-xs font-bold bg-purple-100 text-purple-800 px-3 py-1 rounded-full border border-purple-200">
+                Admin Moderation View
+              </span>
+            </div>
           ) : isOwner ? (
             <span className="text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1 rounded-full border border-amber-200">
               Seller Dashboard View
@@ -345,11 +526,13 @@ const ProductDetails = () => {
 
             {/* Interactive Cultivator Card */}
             <div
-              onClick={() => {
-                if (sellerId) {
-                  navigate(`/seller-profile/${sellerId}`);
-                } else {
-                  navigate('/seller-profile');
+              onClick={handleSellerCardClick}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleSellerCardClick();
                 }
               }}
               className="bg-white hover:bg-emerald-50/30 border-2 border-gray-200 hover:border-emerald-600/70 rounded-2xl min-h-[160px] px-6 sm:px-8 py-6 flex items-center justify-between gap-6 shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer group"
@@ -383,63 +566,124 @@ const ProductDetails = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-1 text-xs sm:text-sm font-bold text-emerald-800 bg-emerald-100/80 group-hover:bg-emerald-700 group-hover:text-white px-3.5 py-2 rounded-xl transition duration-300 shrink-0 shadow-2xs">
-                <span>{product.status || 'Active'}</span>
+              <div className="flex flex-col items-end gap-2 shrink-0">
+                {/* Ad Status Badge */}
+                <span
+                  className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border whitespace-nowrap ${statusMeta.className}`}
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                  {statusKey === 'other' ? product.status || statusMeta.label : statusMeta.label}
+                </span>
+
+                {/* Profile Navigation Button */}
+                <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-emerald-800 bg-emerald-100/80 group-hover:bg-emerald-700 group-hover:text-white px-3.5 py-2 rounded-xl transition duration-300 shadow-2xs whitespace-nowrap">
+                  <span>View Profile</span>
+                  <FiChevronRight className="text-sm shrink-0" />
+                </div>
               </div>
             </div>
+
+            {/* Admin Moderation Reason Notice (Hidden / Rejected only) */}
+            {isAdmin && ['hidden', 'rejected'].includes(statusKey) && product.moderationReason && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs sm:text-sm text-red-700">
+                <span className="font-bold">Moderation reason:</span> {product.moderationReason}
+              </div>
+            )}
 
             {/* Conditional Action Controls */}
             {isAdmin ? (
               <div className="space-y-3 pt-2">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await axios.put(
-                        `http://localhost:5000/api/admin/ads/${product._id}/approve`,
-                        {},
-                        { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
-                      );
-                      await Swal.fire('Approved!', 'The ad is now live.', 'success');
-                      navigate('/admin/ads');
-                    } catch (err) {
-                      Swal.fire('Error', err.response?.data?.message || 'Could not approve.', 'error');
-                    }
-                  }}
-                  className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-md transition-all cursor-pointer"
-                >
-                  Approve Advertisement
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const confirm = await Swal.fire({
-                      title: 'Reject Advertisement?',
-                      text: 'Are you sure you want to reject this listing?',
-                      icon: 'warning',
-                      showCancelButton: true,
-                      confirmButtonColor: '#dc2626',
-                      cancelButtonColor: '#6b7280',
-                      confirmButtonText: 'Yes, Reject'
-                    });
-                    if (!confirm.isConfirmed) return;
+                {statusKey === 'pending' && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={adminProcessing}
+                      onClick={() => handleAdminAction('approve')}
+                      className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 text-white rounded-xl text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <FiCheckCircle className="text-base" />
+                      {adminProcessing ? 'Processing...' : 'Approve Advertisement'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={adminProcessing}
+                      onClick={() => handleAdminAction('reject')}
+                      className="w-full py-3.5 bg-red-50 hover:bg-red-100 disabled:opacity-50 text-red-600 border border-red-200 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <FiXCircle className="text-base" />
+                      Reject Advertisement
+                    </button>
+                  </>
+                )}
 
-                    try {
-                      await axios.put(
-                        `http://localhost:5000/api/admin/ads/${product._id}/reject`,
-                        {},
-                        { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
-                      );
-                      await Swal.fire('Rejected', 'The ad has been rejected.', 'info');
-                      navigate('/admin/ads');
-                    } catch (err) {
-                      Swal.fire('Error', err.response?.data?.message || 'Could not reject.', 'error');
-                    }
-                  }}
-                  className="w-full py-3.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-sm font-bold transition-all cursor-pointer"
-                >
-                  Reject Advertisement
-                </button>
+                {statusKey === 'approved' && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={adminProcessing}
+                      onClick={() => handleAdminAction('hide')}
+                      className="w-full py-3.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-800 border border-slate-300 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <FiEyeOff className="text-base" />
+                      {adminProcessing ? 'Processing...' : 'Hide Advertisement'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={adminProcessing}
+                      onClick={() => handleAdminAction('delete')}
+                      className="w-full py-3.5 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white rounded-xl text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <FiTrash2 className="text-base" />
+                      Delete Permanently
+                    </button>
+                  </>
+                )}
+
+                {statusKey === 'hidden' && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={adminProcessing}
+                      onClick={() => handleAdminAction('restore')}
+                      className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 text-white rounded-xl text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <FiCheckCircle className="text-base" />
+                      {adminProcessing ? 'Processing...' : 'Restore Advertisement'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={adminProcessing}
+                      onClick={() => handleAdminAction('delete')}
+                      className="w-full py-3.5 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white rounded-xl text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <FiTrash2 className="text-base" />
+                      Delete Permanently
+                    </button>
+                  </>
+                )}
+
+                {(statusKey === 'rejected' || statusKey === 'other') && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={adminProcessing}
+                      onClick={() => handleAdminAction('approve')}
+                      className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 text-white rounded-xl text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <FiCheckCircle className="text-base" />
+                      {adminProcessing ? 'Processing...' : 'Approve Advertisement'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={adminProcessing}
+                      onClick={() => handleAdminAction('delete')}
+                      className="w-full py-3.5 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white rounded-xl text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <FiTrash2 className="text-base" />
+                      Delete Permanently
+                    </button>
+                  </>
+                )}
               </div>
             ) : isOwner ? (
               <button
@@ -457,53 +701,54 @@ const ProductDetails = () => {
                   <button
                     type="button"
                     onClick={async () => {
-                          console.log("CHAT BUTTON CLICKED!");
-                          const token = localStorage.getItem('token');
+                      console.log("CHAT BUTTON CLICKED!");
+                      const token = localStorage.getItem('token');
 
-                          if (!token) {
-                            navigate('/login', {
-                              state: { from: `/listings/${product._id}` }
-                            });
-                            return;
+                      if (!token) {
+                        navigate('/login', {
+                          state: { from: `/listings/${product._id}` }
+                        });
+                        return;
+                      }
+
+                      if (!currentUserId || !sellerId) {
+                        console.log("Current User ID:", currentUserId);
+                        console.log("Seller ID:", sellerId);
+                        alert("User ID or Seller ID is missing!");
+                        return;
+                      }
+
+                      try {
+                        const response = await axios.post(
+                          'http://localhost:5000/api/chat/conversation',
+                          {
+                            buyerId: currentUserId,
+                            sellerId: sellerId,
+                            productId: product._id
+                          },
+                          {
+                            headers: {
+                              Authorization: `Bearer ${token}`
+                            }
                           }
+                        );
 
-                          if (!currentUserId || !sellerId) {
-                            console.log("Current User ID:", currentUserId);
-                            console.log("Seller ID:", sellerId);
-                            alert("User ID or Seller ID is missing!");
-                            return;
-                          }
+                        console.log("CONVERSATION:", response.data);
 
-                          try {
-                            const response = await axios.post(
-                              'http://localhost:5000/api/chat/conversation',
-                              {
-                                buyerId: currentUserId,
-                                sellerId: sellerId,
-                                productId: product._id
-                              },
-                              {headers: {
-                                    Authorization: `Bearer ${token}`
-                                  }}
-                                );
+                        if (response.data.success) {
+                          const chatUrl = `/chat?recipient=${sellerId}&product=${product._id}&name=${encodeURIComponent(sellerName)}&image=${encodeURIComponent(sellerAvatar || "")}`;
 
-                            console.log("CONVERSATION:", response.data);
+                          console.log("CHAT URL:", chatUrl);
 
-                            if (response.data.success) {
-                                const chatUrl = `/chat?recipient=${sellerId}&product=${product._id}&name=${encodeURIComponent(sellerName)}&image=${encodeURIComponent(sellerAvatar || "")}`;
-
-                                console.log("CHAT URL:", chatUrl);
-
-                                navigate(chatUrl);
-                              }
-
-                          } catch (error) {
-                            console.error(
-                              "Failed to create conversation:",
-                              error.response?.data || error
-                            );
-                          }
-                        }}
+                          navigate(chatUrl);
+                        }
+                      } catch (error) {
+                        console.error(
+                          "Failed to create conversation:",
+                          error.response?.data || error
+                        );
+                      }
+                    }}
                     className="relative w-full py-4 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-base font-bold shadow-xl shadow-emerald-900/30 transition-all duration-200 flex items-center justify-center gap-2.5 cursor-pointer active:scale-[0.98] overflow-hidden group"
                   >
                     <span className="absolute top-0 left-0 w-1/3 h-full bg-gradient-to-r from-transparent via-white/25 to-transparent skew-x-[-25deg] pointer-events-none animate-[shimmer_2.5s_infinite]"></span>
@@ -515,7 +760,7 @@ const ProductDetails = () => {
                 <div className="text-center pt-1">
                   <button
                     type="button"
-                    onClick={handleReportListing} 
+                    onClick={handleReportListing}
                     className="inline-flex items-center text-xs font-medium text-gray-400 hover:text-gray-600 transition cursor-pointer"
                   >
                     <FiAlertCircle className="mr-1.5 text-sm" />
