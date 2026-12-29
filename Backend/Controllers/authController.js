@@ -16,6 +16,16 @@ const generateToken = (id, role) => {
   });
 };
 
+// Helper to extract Cloudinary public_id from a secure_url
+const getCloudinaryPublicId = (imageUrl) => {
+  if (!imageUrl || !imageUrl.includes('res.cloudinary.com')) return null;
+
+  // Matches everything after "/upload/" (skipping optional version like "v123456/")
+  // and strips the file extension (.jpg, .png, .webp, etc.)
+  const match = imageUrl.match(/\/upload\/(?:v\d+\/)?([^\.]+)/);
+  return match ? match[1] : null;
+};
+
 // @desc    Register a new user (Seller or Buyer)
 // @route   POST /api/auth/register
 // @access  Public (Guest)
@@ -177,6 +187,56 @@ exports.getMe = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
+
+// @desc    Change user password
+// @route   PUT /api/auth/change-password
+// @access  Private
+exports.changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide both current and new passwords.',
+      });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be at least 6 characters long.',
+      });
+    }
+
+    const user = await User.findById(req.user._id || req.user.id).select('+password');
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    // Reuse the model's matchPassword method 
+    const isMatch = await user.matchPassword(currentPassword);
+    if (!isMatch) {
+      return res.status(401).json({
+        success: false,
+        message: 'Current password is incorrect.',
+      });
+    }
+
+    // Save plain newPassword to trigger pre-save hook for hashing
+    user.password = newPassword;
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Password updated successfully!',
+    });
+  } catch (err) {
+    console.error('Change password error:', err);
+    res.status(500).json({ success: false, message: 'Server error while changing password.' });
+  }
+};
+
 // @desc    Update current logged-in user profile
 // @route   PUT /api/auth/profile
 // @access  Private (Buyer / Seller / Admin)
@@ -195,12 +255,25 @@ exports.updateUserProfile = async (req, res) => {
 
     // Upload new profile image to Cloudinary if provided as a base64 string
     if (req.body.profileImage && req.body.profileImage.startsWith('data:image')) {
+      const oldPublicId = getCloudinaryPublicId(user.profileImage);
+
+      // 1. Upload the new image first
       const uploadResponse = await cloudinary.uploader.upload(req.body.profileImage, {
         folder: 'farmnet/profiles',
         transformation: [
           { width: 400, height: 400, crop: 'fill', gravity: 'face' },
         ],
       });
+
+      // 2. Delete the previous image from Cloudinary (only after new upload succeeds)
+      if (oldPublicId) {
+        try {
+          await cloudinary.uploader.destroy(oldPublicId);
+        } catch (delErr) {
+          console.error('Failed to delete old Cloudinary image:', delErr.message);
+        }
+      }
+
       user.profileImage = uploadResponse.secure_url;
     }
 
