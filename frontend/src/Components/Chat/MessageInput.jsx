@@ -45,12 +45,12 @@ function MessageInput({
   };
 
   return (
-    <div className="flex h-[72px] shrink-0 items-center gap-2 border-t border-gray-200 bg-white px-4">
+    <div className="flex h-[72px] shrink-0 items-center gap-2 border-t border-emerald-100 bg-white px-4">
 
       <button
         type="button"
         onClick={() => fileInputRef.current.click()}
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gray-300 bg-white text-lg text-gray-700"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-white text-lg text-emerald-700 hover:bg-emerald-50"
       >
         +
       </button>
@@ -87,8 +87,7 @@ function MessageInput({
           </button>
         </div>
       )}
-      <div className="flex h-10 flex-1 items-center rounded-full border border-gray-300 bg-white px-3">
-
+      <div className="flex h-10 flex-1 items-center rounded-full border border-emerald-200 bg-white px-3 focus-within:border-emerald-500">
         <input
           type="text"
           value={message}
@@ -110,7 +109,7 @@ function MessageInput({
       <button
         type="button"
         onClick={handleSend}
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-900 text-sm text-white hover:bg-emerald-800"
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#047857] text-sm text-white hover:bg-[#065F46]"
       >
         ➤
       </button>
