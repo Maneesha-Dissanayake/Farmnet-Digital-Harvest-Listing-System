@@ -58,7 +58,7 @@ window.addEventListener("newChatMessage", handleNewChatMessage);
 return () => {
   window.removeEventListener("newChatMessage", handleNewChatMessage);
 };
-}, [currentUserId]);
+}, [currentUserId, setUnreadCounts]);
   
 
   const filteredUsers = users.filter((user) =>

@@ -20,6 +20,24 @@ import Swal from 'sweetalert2';
 import Sidebar from './Seller/Components/Sidebar';
 import AdminSidebar from './Admin/Components/AdminSidebar';
 
+const API_BASE_URL = 'http://localhost:5000';
+
+const resolveImageUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('data:')) {
+    return trimmed;
+  }
+  return `${API_BASE_URL}/${trimmed.replace(/^\/+/, '')}`;
+};
+
+const extractAvatar = (obj) => {
+  if (!obj || typeof obj !== 'object') return '';
+  return resolveImageUrl(
+    obj.profileImage || obj.profilePicture || obj.profilePic || obj.avatar || obj.photo || ''
+  );
+};
 const normalizeStatus = (status) => {
   const s = String(status || '').trim().toLowerCase();
   if (s === 'approved' || s === 'active') return 'approved';
@@ -58,6 +76,8 @@ const ProductDetails = () => {
   const location = useLocation();
 
   const [product, setProduct] = useState(null);
+  const [liveSellerProfile, setLiveSellerProfile] = useState(null);
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState('');
   const [currentUserId, setCurrentUserId] = useState(null);
@@ -95,6 +115,27 @@ const ProductDetails = () => {
       navigate('/login', { replace: true });
     }
   }, [id, navigate]);
+//fetch latest seller profile updates
+  useEffect(() => {
+
+    const sellerObj = product?.seller_id && typeof product.seller_id === 'object' ? product.seller_id : null;
+    const sellerId = sellerObj?._id || product?.seller_id;
+    if (!sellerId) return;
+
+    const syncSellerProfile = async () => {
+      try {
+        const res = await axios.get(`${API_BASE_URL}/api/sellers/${sellerId}`);
+        if (res.data) {
+          setLiveSellerProfile(res.data.seller || res.data.user || res.data);
+          setAvatarLoadError(false);
+        }
+      } catch (err) {
+        console.warn('Could not sync live seller profile:', err.message);
+      }
+    };
+
+    syncSellerProfile();
+  }, [product]);
 
   // Fetch advertisement details from Express backend
   useEffect(() => {
@@ -191,7 +232,7 @@ const ProductDetails = () => {
   const sellerName = sellerObj?.fullName || sellerObj?.username || sellerObj?.email || 'Verified Cultivator';
   const sellerLocation = sellerObj?.farmAddress || sellerObj?.district || product.district || 'Sri Lanka';
   const sellerPhone = sellerObj?.contactNumber || sellerObj?.phone || '';
-  const sellerAvatar = sellerObj?.profileImage || sellerObj?.avatar || '';
+  const sellerAvatar = extractAvatar(liveSellerProfile) || extractAvatar(sellerObj);
 
   console.log("SELLER NAME:", sellerName);
   console.log("SELLER OBJECT:", product.seller_id);
@@ -539,10 +580,15 @@ const ProductDetails = () => {
             >
               <div className="flex items-center gap-4 sm:gap-5 min-w-0">
                 <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-black text-xl ring-2 ring-emerald-600/30 group-hover:ring-emerald-600 group-hover:scale-105 transition-all duration-300 shrink-0 overflow-hidden shadow-xs">
-                  {sellerAvatar ? (
-                    <img src={sellerAvatar} alt={sellerName} className="w-full h-full object-cover" />
+                  {sellerAvatar && !avatarLoadError ? (
+                    <img
+                      src={sellerAvatar}
+                      alt={sellerName}
+                      onError={() => setAvatarLoadError(true)}
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
-                    <span>{sellerName.charAt(0) || 'V'}</span>
+                    <span>{sellerName.charAt(0).toUpperCase() || 'V'}</span>
                   )}
                 </div>
 

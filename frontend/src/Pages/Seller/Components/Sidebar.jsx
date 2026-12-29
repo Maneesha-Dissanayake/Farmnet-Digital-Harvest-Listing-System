@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import farmNetLogo from '../../../Assets/logo/favicon.png';
 import { NavLink, useNavigate } from 'react-router-dom'; //check current page active
 import Swal from 'sweetalert2';
 import { 
@@ -111,8 +112,16 @@ function Sidebar({unreadCount = 0}) {
         {/* Top Header & Main Navigation */}
         <div>
           {/* Logo & Technological Stewardship Header */}
-          <div className="flex flex-col items-start px-2 pb-6 mb-6 border-b border-white/10">
-            
+          <div className="flex flex-col items-start px-4 pb-6 mb-6 border-b border-white/10">
+            <NavLink to="/dashboard" 
+              onClick={handleNavClick} 
+              className="inline-block">
+              <img
+                src={farmNetLogo}
+                alt="FarmNet Logo"
+                className="items-start px-7 h-20 w-auto object-contain transition-transform duration-200 hover:scale-105 [filter:brightness(1.35)_saturate(1.15)_contrast(1.08)]"          
+              />
+          </NavLink>
             <span className="text-[9.5px] font-extrabold tracking-widest text-[#E0E3E5] uppercase mt-2.5 text-left opacity-90">
               TECHNOLOGICAL STEWARDSHIP
             </span>
