@@ -119,7 +119,7 @@ useEffect(() => {
   };
 
   loadSelectedUser();
-}, [currentUserId, recipientId, productId]);
+}, [currentUserId, recipientId, productId, recipientName, recipientImage, token]);
 
   const selectedUserId = selectedUser.userId;
   const selectedProductId = selectedUser.productId || productId;
