@@ -8,6 +8,7 @@ import ChatHeader from "../../Components/Chat/ChatHeader";
 import MessageList from "../../Components/Chat/MessageList";
 import MessageInput from "../../Components/Chat/MessageInput";
 import Sidebar from "../Seller/Components/Sidebar";
+import Nav from "../../Components/Nav";
 
 
 
@@ -464,10 +465,14 @@ if (!socket.connected) {
       />
     )}
 
-    {/* CHAT MAIN CONTENT */}
-    <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+    
+          {/* CHAT MAIN CONTENT */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
 
-      <div className="flex min-h-0 flex-1 w-full overflow-hidden">
+        {/* BUYER NAVIGATION BAR ONLY */}
+        {currentUserRole === "buyer" && <Nav />}
+
+        <div className="flex min-h-0 flex-1 w-full overflow-hidden">
 
         {/* CHAT CONVERSATION LIST */}
         {(currentUserRole === "seller" ||
