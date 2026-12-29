@@ -824,6 +824,9 @@ const getUserConversations = async (req, res) => {
         const userConversationIds = conversations
           .filter((conv) =>
             conv.participants.some(
+              (id) => String(id) === currentUserId
+            ) &&
+            conv.participants.some(
               (id) => String(id) === String(otherUserId)
             )
           )
