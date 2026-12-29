@@ -1,14 +1,25 @@
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, Users, ShieldAlert, MessageSquare, LineChart, Settings2, Settings, LogOut, Plus } from 'lucide-react';
 
 const Sidebar = () => {
   const location = useLocation();
+  const navigate = useNavigate();
 
   // Helper function to check active routes
   const isActive = (path) => {
     if (path === '/admin/dashboard' && location.pathname === '/') return true;
     return location.pathname.includes(path);
+  };
+
+  // Independent logout handler for all admin pages
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    localStorage.removeItem('role');
+    sessionStorage.removeItem('token');
+
+    navigate('/login', { replace: true });
   };
 
   return (
@@ -52,11 +63,11 @@ const Sidebar = () => {
           </Link>
 
           <Link 
-            to="/admin/chat-audits" 
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive('/admin/chat-audits') ? 'text-white bg-gray-700/50' : 'hover:text-white hover:bg-gray-700/30'}`}
+            to="/admin/report-update" 
+            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive('/admin/report-update') ? 'text-white bg-gray-700/50' : 'hover:text-white hover:bg-gray-700/30'}`}
           >
             <MessageSquare size={20} />
-            <span className="font-medium text-sm">Chat Audits</span>
+            <span className="font-medium text-sm">Report Updates</span>
           </Link>
 
           <Link 
@@ -93,7 +104,11 @@ const Sidebar = () => {
           <Plus size={18} /> New Report
         </Link>
 
-        <button className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-red-400 bg-red-500/10 hover:bg-red-500/20 rounded-lg transition-all duration-200 group">
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-red-400 bg-red-500/10 hover:bg-red-500/20 rounded-lg transition-all duration-200 group cursor-pointer"
+        >
           <LogOut size={18} className="text-red-400 group-hover:scale-110 transition-transform" /> 
           <span>Log Out</span>
         </button>

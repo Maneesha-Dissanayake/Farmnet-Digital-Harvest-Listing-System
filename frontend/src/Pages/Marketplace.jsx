@@ -4,6 +4,7 @@ import { FiSearch, FiChevronDown, FiMapPin, FiRotateCcw } from 'react-icons/fi';
 import HarvestCard from '../Components/HarvestCard';
 import Nav from "../Components/Nav";
 import Footer from "../Pages/Landing/Components/Footer";
+import { useSearchParams } from 'react-router-dom';
 
 const SRI_LANKA_DISTRICTS = [
   'Any District',
@@ -33,6 +34,8 @@ const CATEGORIES = [
 const Marketplace = () => {
   const [listings, setListings] = useState([]); //store advertisetement 
   const [loading, setLoading] = useState(true);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [ignoreSecondaryFilters, setIgnoreSecondaryFilters] = useState(false);
 
   // Form input controls
   const [search, setSearch] = useState(''); //search input
@@ -79,8 +82,35 @@ const Marketplace = () => {
     fetchAdvertisements();
   }, []);
 
+  // Sync category navigation from Home while ignoring qty/price/district
+useEffect(() => {
+  const paramCategory = searchParams.get('category');
+  if (!paramCategory) return;
+
+  const matchedCategory = CATEGORIES.includes(paramCategory)
+    ? paramCategory
+    : 'All Categories';
+
+  setSearch('');
+  setCategory(matchedCategory);
+  setDistrict('Any District');
+  setMaxQty(5000);
+  setMinPrice(0);
+  setMaxPrice(5000);
+  setIgnoreSecondaryFilters(true);
+
+  setActiveFilters({
+    search: '',
+    category: matchedCategory,
+    district: 'Any District',
+    maxQty: 5000,
+    minPrice: 0,
+    maxPrice: 5000,
+  });
+}, [searchParams]);
+
   // Update active filters
-  const handleApplyFilters = () => {
+  const handleApplyFilters = () => {    
     setActiveFilters({
       search: search.trim().toLowerCase(),
       category,
@@ -91,23 +121,26 @@ const Marketplace = () => {
     });
   };
 
-  // Reset all filters to default
   const handleResetFilters = () => {
-    setSearch('');
-    setCategory('All Categories');
-    setDistrict('Any District');
-    setMaxQty(5000);
-    setMinPrice(0);
-    setMaxPrice(5000);
-    setActiveFilters({
-      search: '',
-      category: 'All Categories',
-      district: 'Any District',
-      maxQty: 5000,
-      minPrice: 0,
-      maxPrice: 5000,
-    });
-  };
+  setIgnoreSecondaryFilters(false);
+  setSearch('');
+  setCategory('All Categories');
+  setDistrict('Any District');
+  setMaxQty(5000);
+  setMinPrice(0);
+  setMaxPrice(5000);
+  setActiveFilters({
+    search: '',
+    category: 'All Categories',
+    district: 'Any District',
+    maxQty: 5000,
+    minPrice: 0,
+    maxPrice: 5000,
+  });
+  if (searchParams.has('category')) {
+    setSearchParams({});
+  }
+};
 
   // Filter listings based on active filter choices
   const filteredListings = useMemo(() => {
@@ -120,8 +153,12 @@ const Marketplace = () => {
         item.variety?.toLowerCase().includes(q);
 
       const matchesCategory =
-        activeFilters.category === 'All Categories' ||
-        item.category?.toLowerCase() === activeFilters.category.toLowerCase();
+      activeFilters.category === 'All Categories' ||
+      item.category?.toLowerCase() === activeFilters.category.toLowerCase();
+
+    if (ignoreSecondaryFilters) {
+      return matchesSearch && matchesCategory;
+    }
 
       const matchesDistrict =
         activeFilters.district === 'Any District' ||
@@ -134,7 +171,7 @@ const Marketplace = () => {
 
       return matchesSearch && matchesCategory && matchesDistrict && matchesQty && matchesPrice;
     });
-  }, [listings, activeFilters]);
+  }, [listings, activeFilters, ignoreSecondaryFilters]);
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50/60 w-full overflow-x-hidden">

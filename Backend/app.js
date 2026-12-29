@@ -5,12 +5,16 @@ const cors = require("cors");
 const jwt = require("jsonwebtoken");
 const { Server } = require("socket.io");
 const chatRoutes = require("./Routes/chatRoutes")
+const ReportRoutes = require('./Routes/ReportRoute');
 
 const connectDB = require("./config/configure");
 const AdvertiestmentRoute = require("./Routes/AdvertiestmentRoute");
 const authRoutes = require("./Routes/authRoutes");
 const adminRoutes = require("./Routes/adminRoutes");
 const reviewRoutes = require('./Routes/reviewRoutes');
+const sellerRoutes = require("./Routes/sellerRoutes");
+const subscriberRoutes = require('./Routes/subscriberRoutes');
+
 const Conversation = require("./Model/Conversation");
 
 const app = express();
@@ -156,6 +160,9 @@ app.use('/api/advertisements', AdvertiestmentRoute);
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/reviews", reviewRoutes);
+app.use("/api/sellers", sellerRoutes);
+app.use('/api/subscribers', subscriberRoutes);
+app.use('/api/reports', ReportRoutes);
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({ status: "ok", message: "FarmNet API is live" });

@@ -1,57 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import React, { useState, useEffect, } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import Nav from '../../Components/Nav';
 import Footer from '../Landing/Components/Footer';
 import pubsellerimage from '../../Assets/pubsellerimage.png';
 
-function PublicProfile() {
+function PublicProfile({ showNav = true }) {
   // Extracts seller ID from URL parameters
   const { id } = useParams();
+  const navigate = useNavigate();
 
-  // Demo data for seller profile; will be replaced by backend data fetch
-  const [seller, setSeller] = useState({
-    name: "Arjuna Perera",
-    badge: "PREMIUM ORGANIC SELLER",
-    rating: 4.9,
-    reviewCount: 128,
-    joinedDate: "March 2021",
-    location: "Kandy, Sri Lanka",
-    isVerified: true,
-    certified: true,
-    about: "With over 20 years of experience in the highlands of Kandy, I specialize in heirloom vegetables and organic spices. My farm uses traditional Sri Lankan stewardship methods augmented by modern soil-health monitoring technology. Every product listed on FarmNet is harvested within 24 hours of dispatch, ensuring peak freshness and maximum nutritional value for your family.",
-    reviews: [
-      {
-        name: 'Sithum M.',
-        badge: 'Verified Purchase',
-        time: '2 days ago',
-        rating: '★★★★★',
-        comment: 'The organic carrots were exceptionally sweet and crunchy. Arjuna’s packaging was very professional—no bruising at all during delivery to Colombo.'
-      },
-      {
-        name: 'Raveen K.',
-        badge: 'Verified Purchase',
-        time: '1 week ago',
-        rating: '★★★★★',
-        comment: 'Great quality cinnamon quills. A bit pricey but worth it for the aroma and authenticity. Will buy again for my restaurant.'
-      },
-      {
-        name: 'Anjali N.',
-        badge: 'Verified Purchase',
-        time: '2 weeks ago',
-        rating: '★★★★★',
-        comment: 'Excellent communication from the seller. He even included a small bunch of fresh curry leaves as a gift. Highly recommend this store!'
-      },
-      {
-        name: 'Chamari P.',
-        badge: 'Verified Purchase',
-        time: '1 month ago',
-        rating: '★★★★☆',
-        comment: 'Consistent quality over multiple orders. The passion fruit is always perfectly ripe. This is what true organic farming looks like.'
-      }
-    ]
-  });
-
-  const [loading, setLoading] = useState(false);
+  const [seller, setSeller] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   // Rating Modal States
   const [isRatingModalOpen, setIsRatingModalOpen] = useState(false);
@@ -62,18 +21,27 @@ function PublicProfile() {
   // Fetches seller details from backend API on mount
   useEffect(() => {
     const fetchSellerProfile = async () => {
-      if (!id) return;
+      if (!id) {
+        setLoading(false);
+        return;
+      }
 
+      setLoading(true);
       try {
         const endpoint = `http://localhost:5000/api/sellers/${id}`;
         const response = await fetch(endpoint);
-        
+
         if (response.ok) {
           const data = await response.json();
           setSeller(data);
+        } else {
+          setSeller(null);
         }
       } catch (err) {
-        console.warn('Backend sync skipped, sticking to current profile data:', err.message);
+        console.error('Failed to fetch seller profile:', err);
+        setSeller(null);
+      } finally {
+        setLoading(false);
       }
     };
 
@@ -84,9 +52,13 @@ function PublicProfile() {
   const handleRatingSubmit = async (e) => {
     e.preventDefault();
     const token = localStorage.getItem('token');
-    
+
     if (!token) {
       alert('Please log in to submit a review.');
+      return;
+    }
+    if (!id) {
+      alert('Seller ID is missing from the URL. Please open a valid seller profile link.');
       return;
     }
 
@@ -108,7 +80,7 @@ function PublicProfile() {
       if (response.ok) {
         // Convert numeric rating to stars representation matching UI format
         const starString = '★'.repeat(Number(newRating)) + '☆'.repeat(5 - Number(newRating));
-        
+
         const formattedReview = {
           name: 'You',
           badge: 'Verified Purchase',
@@ -117,11 +89,22 @@ function PublicProfile() {
           comment: newComment
         };
 
-        // Instantly update UI by placing the new review at the top of the list
-        setSeller(prev => ({
-          ...prev,
-          reviews: [formattedReview, ...prev.reviews]
-        }));
+        setSeller(prev => {
+          const prevReviews = prev?.reviews || [];
+          const nextCount = (prev?.reviewCount ?? prevReviews.length) + 1;
+          const prevAvg = Number(prev?.rating) || 0;
+          const nextRating =
+            prevReviews.length === 0
+              ? Number(newRating)
+              : Number(((prevAvg * prevReviews.length + Number(newRating)) / nextCount).toFixed(1));
+
+          return {
+            ...prev,
+            rating: nextRating,
+            reviewCount: nextCount,
+            reviews: [formattedReview, ...prevReviews]
+          };
+        });
 
         // Close modal and reset input values
         setIsRatingModalOpen(false);
@@ -139,33 +122,82 @@ function PublicProfile() {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col">
+        {showNav && <Nav />}
+        <div className="flex-1 flex items-center justify-center text-slate-500 font-medium">
+          Loading seller profile...
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (!seller) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col">
+        {showNav && <Nav />}
+        <div className="flex-1 flex items-center justify-center text-slate-600 font-medium">
+          Seller profile not found.
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
+  const handleReportListing = () => {
+    const token = localStorage.getItem('token');
+    const targetState = {
+      itemType: 'seller',
+      reportedItem: seller?._id || id,
+      listingTitle: seller?.title,
+      sellerName: seller?.seller?.name || seller?.seller_id?.fullName,
+    };
+
+    if (!token) {
+      navigate('/login', { state: { from: '/report', reportContext: targetState } });
+      return;
+    }
+
+    navigate('/report', { state: targetState });
+  };
+
   return (
     // Public profile page container
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 relative">
       {/* Navigation Bar */}
-      <Nav />
+      {showNav && <Nav />}
 
       {/* Scenic Banner Image */}
       <div className="w-full h-64 md:h-80 overflow-hidden relative shadow-inner bg-slate-200">
-        <img 
-          src={pubsellerimage} 
-          alt="Scenic Farm Banner" 
-          className="w-full h-full object-cover" 
+        <img
+          src={pubsellerimage}
+          alt="Scenic Farm Banner"
+          className="w-full h-full object-cover"
         />
       </div>
 
       {/* Main Profile Layout */}
       <main className="max-w-7xl mx-auto px-6 -mt-20 relative z-10 pb-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          
+
           {/* Left Column: Seller Info Card */}
           <div className="lg:col-span-4 bg-white border border-slate-200 rounded-[24px] p-6 shadow-md space-y-6 h-fit mt-4 lg:mt-16">
-            
+
             <div className="flex flex-col items-center text-center">
               <div className="w-28 h-28 rounded-full overflow-hidden bg-slate-200 mb-4 border-4 border-white shadow-md">
-                <div className="w-full h-full bg-slate-300 flex items-center justify-center text-slate-500 font-semibold text-xs">
-                  [Seller Photo]
-                </div>
+                {seller?.avatar ? (
+                  <img
+                    src={seller.avatar}
+                    alt={seller.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-emerald-100 flex items-center justify-center text-emerald-800 font-bold text-3xl">
+                    {seller?.name?.charAt(0)?.toUpperCase() || 'S'}
+                  </div>
+                )}
               </div>
               <h1 className="text-xl font-bold text-slate-900 flex items-center gap-1.5">
                 {seller?.name} {seller?.isVerified && <span className="text-emerald-600 text-sm" title="Verified Seller">✔</span>}
@@ -207,60 +239,69 @@ function PublicProfile() {
             )}
 
             {/* Report profile button */}
-            <button className="w-full border border-red-200 text-red-600 hover:bg-red-50 py-2.5 rounded-xl text-xs font-semibold transition">
+            <button 
+             onClick={handleReportListing}
+             className="w-full border border-red-200 text-red-600 hover:bg-red-50 py-2.5 rounded-xl text-xs font-semibold transition">
               ⚠ Report Profile
             </button>
           </div>
 
           {/* Right column: About and reviews section */}
           <div className="lg:col-span-8 space-y-6 pt-4 lg:pt-16">
-            
+
             {/* About seller bio card */}
-            <div className="bg-white border border-slate-200 rounded-[24px] p-8 shadow-sm">
-              <h2 className="text-xl font-bold text-slate-900 mb-3">About {seller?.name ? `${seller.name}'s Harvest` : "Seller"}</h2>
-              <p className="text-slate-600 text-sm md:text-base leading-relaxed">
-                {seller?.about}
-              </p>
-            </div>
+          <div className="bg-white border border-slate-200 rounded-[24px] p-8 shadow-sm">
+            <h2 className="text-xl font-bold text-slate-900 mb-3">
+              About {(seller?.fullName || seller?.name) ? `${seller.fullName || seller.name}'s Harvest` : "Seller"}
+            </h2>
+            <p className="text-slate-600 text-sm md:text-base leading-relaxed whitespace-pre-line">
+              {seller?.about || "This seller hasn't added a description about their farm yet."}
+            </p>
+          </div>
 
             {/* Buyer reviews list card */}
             <div className="bg-white border border-slate-200 rounded-[24px] p-8 shadow-sm space-y-6">
-              
+
               <div className="flex justify-between items-center">
                 <h2 className="text-xl font-bold text-slate-900">Buyer Reviews</h2>
                 <span className="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-full font-semibold">
                   Most Recent
                 </span>
               </div>
-
+              {loading && (
+                <p className="text-xs text-slate-500">Loading reviews...</p>
+              )}
               {/* Mapped list of review items */}
               <div className="space-y-6 divide-y divide-slate-100">
-                {seller?.reviews && seller.reviews.map((rev, index) => (
-                  <div key={index} className="pt-6 first:pt-0">
-                    <div className="flex justify-between items-start mb-2">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold text-xs text-slate-700 border border-slate-200">
-                          {rev.name ? rev.name.charAt(0) : 'U'}
+                {seller?.reviews?.length > 0 ? (
+                  seller.reviews.map((rev, index) => (
+                    <div key={index} className="pt-6 first:pt-0">
+                      <div className="flex justify-between items-start mb-2">
+                        <div className="flex items-center space-x-3">
+                          <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold text-xs text-slate-700 border border-slate-200">
+                            {rev.name ? rev.name.charAt(0) : 'U'}
+                          </div>
+                          <div>
+                            <h4 className="font-bold text-slate-900 text-sm">{rev.name}</h4>
+                            <span className="text-[11px] text-emerald-600 font-medium">✔ {rev.badge} • {rev.time}</span>
+                          </div>
                         </div>
-                        <div>
-                          <h4 className="font-bold text-slate-900 text-sm">{rev.name}</h4>
-                          <span className="text-[11px] text-emerald-600 font-medium">✔ {rev.badge} • {rev.time}</span>
+                        <div className="text-amber-500 text-sm tracking-tighter">
+                          {rev.rating}
                         </div>
                       </div>
-                      <div className="text-amber-500 text-sm tracking-tighter">
-                        {rev.rating}
-                      </div>
+                      <p className="text-slate-600 text-sm pl-13 mt-2 leading-relaxed">
+                        {rev.comment}
+                      </p>
                     </div>
-                    <p className="text-slate-600 text-sm pl-13 mt-2 leading-relaxed">
-                      {rev.comment}
-                    </p>
-                  </div>
-                ))}
+                  ))
+                ) : (
+                  <p className="text-sm text-slate-500 py-4">No buyer reviews yet.</p>
+                )}
               </div>
-
               {/* Trigger button for rating submission modal */}
               <div className="pt-4 border-t border-slate-100">
-                <button 
+                <button
                   onClick={() => setIsRatingModalOpen(true)}
                   className="bg-emerald-700 hover:bg-emerald-600 text-white px-6 py-3 rounded-xl font-semibold transition text-sm shadow-sm flex items-center gap-2"
                 >
@@ -281,7 +322,7 @@ function PublicProfile() {
           <div className="bg-white rounded-[24px] max-w-md w-full p-6 shadow-xl border border-slate-100 animate-fadeIn">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-bold text-slate-900">Rate {seller?.name}</h3>
-              <button 
+              <button
                 onClick={() => setIsRatingModalOpen(false)}
                 className="text-slate-400 hover:text-slate-600 font-bold text-lg"
               >
@@ -295,8 +336,8 @@ function PublicProfile() {
                 <label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1">
                   Star Rating (1 to 5)
                 </label>
-                <select 
-                  value={newRating} 
+                <select
+                  value={newRating}
                   onChange={(e) => setNewRating(e.target.value)}
                   className="w-full border border-slate-200 rounded-xl p-2.5 text-sm focus:outline-emerald-600 bg-slate-50 font-medium"
                 >
@@ -312,7 +353,7 @@ function PublicProfile() {
                 <label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1">
                   Your Review / Message
                 </label>
-                <textarea 
+                <textarea
                   rows="4"
                   value={newComment}
                   onChange={(e) => setNewComment(e.target.value)}
@@ -324,14 +365,14 @@ function PublicProfile() {
 
               {/* Modal form action buttons */}
               <div className="flex space-x-3 pt-2">
-                <button 
+                <button
                   type="button"
                   onClick={() => setIsRatingModalOpen(false)}
                   className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl text-sm font-semibold transition"
                 >
                   Cancel
                 </button>
-                <button 
+                <button
                   type="submit"
                   disabled={submittingReview}
                   className="flex-1 bg-emerald-700 hover:bg-emerald-600 text-white py-2.5 rounded-xl text-sm font-semibold transition shadow-sm disabled:opacity-50"

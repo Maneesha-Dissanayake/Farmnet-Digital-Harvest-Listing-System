@@ -1,8 +1,8 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
 import Swal from 'sweetalert2';
-import axios from 'axios'; // Used for Connevting to the backend API
+import axios from 'axios'; // Used for connecting to the backend API
 import { 
   FiUploadCloud, 
   FiDollarSign, 
@@ -23,43 +23,82 @@ import Sidebar from './Components/Sidebar';
 
 const PostAdvertisement = () => {
   const [selectedImages, setSelectedImages] = useState([]);
-  const [imagePreviews, setImagePreviews] = useState([]);// temporary state to hold image previews for display
+  const [imagePreviews, setImagePreviews] = useState([]); // temporary state to hold image previews for display
   const [descriptionTab, setDescriptionTab] = useState('write');
   const textareaRef = useRef(null);
 
-  // Client-Side Validation Schema
-  const validationSchema = Yup.object({
-    title: Yup.string()
-      .min(5, 'Title must be at least 5 characters / මාතෘකාව අකුරු 5කට වඩා දිග විය යුතුය')
-      .max(100, 'Title cannot exceed 100 characters')
-      .required('Crop listing title is required'),
-    category: Yup.string()
-      .required('Please select a category'),
-    quantity: Yup.number()
-      .typeError('Quantity must be a valid number')
-      .positive('Quantity must be greater than zero')
-      .required('Quantity is required'),
-    unit: Yup.string()
-      .required('Measurement unit is required'),
-    pricePerUnit: Yup.number()
-      .typeError('Price must be a valid number')
-      .positive('Price must be greater than zero')
-      .required('Price per unit is required'),
-    harvestDate: Yup.date()
-      .required('Harvest / Availability date is required'),
-    district: Yup.string()
-      .required('District / Farm location is required'),
-    description: Yup.string()
-      .min(20, 'Description must be at least 20 characters / විස්තරය අවම වශයෙන් අකුරු 20ක් විය යුතුය')
-      .max(1500, 'Description cannot exceed 1500 characters')
-      .required('Detailed description is required'),
-    organicLevel: Yup.string()
-      .max(300, 'Organic details cannot exceed 300 characters')
-      .required('Organic level details are required'),
-    packaging: Yup.string()
-      .max(300, 'Packaging details cannot exceed 300 characters')
-      .required('Packaging details are required'),
-  });
+  // Dynamic Categories & Varieties from Admin Category Setup
+  const [categories, setCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState('');
+
+  const fetchCategories = async () => {
+    try {
+      setCategoriesLoading(true);
+      setCategoriesError('');
+      const res = await axios.get('http://localhost:5000/api/advertisement/categories');
+      const list = Array.isArray(res.data) ? res.data : res.data?.categories || [];
+      setCategories(list);
+    } catch (error) {
+      console.error('Failed to load categories:', error);
+      setCategories([]);
+      setCategoriesError('Could not load categories. Please try again.');
+    } finally {
+      setCategoriesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  // Client-Side Validation Schema (requires variety only when chosen category has varieties)
+  const validationSchema = useMemo(
+    () =>
+      Yup.object({
+        title: Yup.string()
+          .min(5, 'Title must be at least 5 characters / මාතෘකාව අකුරු 5කට වඩා දිග විය යුතුය')
+          .max(100, 'Title cannot exceed 100 characters')
+          .required('Crop listing title is required'),
+        category: Yup.string()
+          .required('Please select a category'),
+        variety: Yup.string().test(
+          'variety-required-when-available',
+          'Please select a variety',
+          function (value) {
+            const selectedCat = categories.find((cat) => cat.name === this.parent.category);
+            const catVarieties = Array.isArray(selectedCat?.varieties) ? selectedCat.varieties : [];
+            if (!this.parent.category || catVarieties.length === 0) return true;
+            return Boolean(value && value.trim());
+          }
+        ),
+        quantity: Yup.number()
+          .typeError('Quantity must be a valid number')
+          .positive('Quantity must be greater than zero')
+          .required('Quantity is required'),
+        unit: Yup.string()
+          .required('Measurement unit is required'),
+        pricePerUnit: Yup.number()
+          .typeError('Price must be a valid number')
+          .positive('Price must be greater than zero')
+          .required('Price per unit is required'),
+        harvestDate: Yup.date()
+          .required('Harvest / Availability date is required'),
+        district: Yup.string()
+          .required('District / Farm location is required'),
+        description: Yup.string()
+          .min(20, 'Description must be at least 20 characters / විස්තරය අවම වශයෙන් අකුරු 20ක් විය යුතුය')
+          .max(1500, 'Description cannot exceed 1500 characters')
+          .required('Detailed description is required'),
+        organicLevel: Yup.string()
+          .max(300, 'Organic details cannot exceed 300 characters')
+          .required('Organic level details are required'),
+        packaging: Yup.string()
+          .max(300, 'Packaging details cannot exceed 300 characters')
+          .required('Packaging details are required'),
+      }),
+    [categories]
+  );
 
   // Formik Hook used for handling forms
   const formik = useFormik({
@@ -107,7 +146,7 @@ const PostAdvertisement = () => {
             text: "Please wait until proess your images and submit the listing",
             allowOutsideClick: false,
             didOpen: () => {
-              Swal.showLoading();// show loading spinner that data is being processed
+              Swal.showLoading(); // show loading spinner that data is being processed
             }
           });
           try {
@@ -125,7 +164,7 @@ const PostAdvertisement = () => {
             
             await axios.post('http://localhost:5000/api/advertisement', formData, { // waits for the response from the backend API
               headers: {
-                'Content-Type': 'multipart/form-data', //File uploads
+                'Content-Type': 'multipart/form-data', // File uploads
                 'Authorization': `Bearer ${token}` 
               }
             });
@@ -154,6 +193,24 @@ const PostAdvertisement = () => {
     }
   });
 
+  // Resolve varieties belonging only to the currently selected category
+  const selectedCategoryObj = useMemo(
+    () => categories.find((cat) => cat.name === formik.values.category),
+    [categories, formik.values.category]
+  );
+
+  const availableVarieties = Array.isArray(selectedCategoryObj?.varieties)
+    ? selectedCategoryObj.varieties
+    : [];
+
+  // Reset variety whenever category changes so mismatched pairs cannot submit
+  const handleCategoryChange = (e) => {
+    const nextCategory = e.target.value;
+    formik.setFieldValue('category', nextCategory);
+    formik.setFieldValue('variety', '');
+    formik.setFieldTouched('variety', false, false);
+  };
+
   const handleImageChange = (e) => {
     const files = Array.from(e.target.files);
     if (files.length + selectedImages.length > 5) {
@@ -170,7 +227,7 @@ const PostAdvertisement = () => {
     setSelectedImages(newImages);
 
     const newPreviews = files.map((file) => URL.createObjectURL(file));
-    setImagePreviews((prev) => [...prev, ...newPreviews]); //show the previews of the images
+    setImagePreviews((prev) => [...prev, ...newPreviews]); // show the previews of the images
   };
 
   const removeImage = (index) => {
@@ -180,17 +237,17 @@ const PostAdvertisement = () => {
     setImagePreviews(updatedPreviews);
   };
 
-  const applyFormatting = (prefix, suffix = '') => { //Apply description formatting for bold, italic, and bullet points
+  const applyFormatting = (prefix, suffix = '') => { // Apply description formatting for bold, italic, and bullet points
     const textarea = textareaRef.current;
     if (!textarea) return;
 
-    const start = textarea.selectionStart;   //text positions
+    const start = textarea.selectionStart; // text positions
     const end = textarea.selectionEnd;
     const currentText = formik.values.description || '';
     const selected = currentText.substring(start, end);
     let replacement = '';
 
-    if (prefix === 'bullet') {  // adding  bullet
+    if (prefix === 'bullet') { // adding bullet
       if (selected) {
         replacement = selected
           .split('\n')
@@ -213,7 +270,7 @@ const PostAdvertisement = () => {
     }, 0);
   };
 
-  const renderFormattedPreview = (text) => { //buyer display part
+  const renderFormattedPreview = (text) => { // buyer display part
     if (!text || !text.trim()) {
       return (
         <p className="text-gray-400 italic text-xs leading-relaxed">
@@ -227,7 +284,7 @@ const PostAdvertisement = () => {
     return (
       <div className="space-y-1.5 text-sm text-gray-800 leading-relaxed font-sans">
         {lines.map((line, lineIndex) => {
-          const parts = line.split(/(\*\*.*?\*\*|\*.*?\*)/g); //identify bold and italic formatting
+          const parts = line.split(/(\*\*.*?\*\*|\*.*?\*)/g); // identify bold and italic formatting
           const isBullet = line.trim().startsWith('•');
 
           return (
@@ -235,14 +292,14 @@ const PostAdvertisement = () => {
               {parts.map((part, partIndex) => {
                 if (part.startsWith('**') && part.endsWith('**')) {
                   return (
-                    <strong key={partIndex} className="font-bold text-gray-900"> {/*bold text*/}
+                    <strong key={partIndex} className="font-bold text-gray-900">
                       {part.slice(2, -2)}
                     </strong>
                   );
                 }
                 if (part.startsWith('*') && part.endsWith('*')) {
                   return (
-                    <em key={partIndex} className="italic text-gray-800"> {/*italic text*/}
+                    <em key={partIndex} className="italic text-gray-800">
                       {part.slice(1, -1)}
                     </em>
                   );
@@ -313,7 +370,7 @@ const PostAdvertisement = () => {
                   )}
                 </div>
 
-                {/* Category */}
+                {/* Dynamic Category */}
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1.5">
                     Category <span className="text-red-500">*</span>
@@ -321,52 +378,91 @@ const PostAdvertisement = () => {
                   <select
                     name="category"
                     value={formik.values.category}
-                    onChange={formik.handleChange}
+                    onChange={handleCategoryChange}
                     onBlur={formik.handleBlur}
-                    className={`w-full px-4 py-2.5 rounded-xl border text-sm bg-white focus:outline-none focus:ring-2 transition ${
+                    disabled={categoriesLoading || categories.length === 0}
+                    className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 transition ${
+                      categoriesLoading || categories.length === 0
+                        ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                        : 'bg-white'
+                    } ${
                       formik.touched.category && formik.errors.category
                         ? 'border-red-500 focus:ring-red-200'
                         : 'border-gray-200 focus:border-emerald-500 focus:ring-emerald-100'
                     }`}
                   >
-                    <option value="">Select Category</option>
-                    <option value="Vegetables">Vegetables / එළවළු</option>
-                    <option value="Fruits">Fruits / පළතුරු</option>
-                    <option value="Greenhouse Special">Greenhouse Special / හරිතාගාර නිෂ්පාදන</option>
-                    <option value="Grains & Legumes">Grains & Legumes / ධාන්‍ය වර්ග</option>
-                    <option value="Spices & Herbs">Spices & Herbs / කුළුබඩු වර්ග</option>
+                    <option value="">
+                      {categoriesLoading
+                        ? 'Loading categories...'
+                        : categories.length === 0
+                        ? 'No categories available'
+                        : 'Select Category'}
+                    </option>
+                    {categories.map((cat) => (
+                      <option key={cat._id || cat.name} value={cat.name}>
+                        {cat.name}
+                      </option>
+                    ))}
                   </select>
+                  {categoriesError && (
+                    <div className="flex items-center gap-2 mt-1">
+                      <p className="text-red-500 text-xs font-medium">{categoriesError}</p>
+                      <button
+                        type="button"
+                        onClick={fetchCategories}
+                        className="text-xs font-semibold text-emerald-700 underline cursor-pointer"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
                   {formik.touched.category && formik.errors.category && (
                     <p className="text-red-500 text-xs mt-1 font-medium">{formik.errors.category}</p>
                   )}
                 </div>
 
-                {/* Variety */}
+                {/* Dependent Dynamic Variety */}
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                    Variety <span className="text-red-500">*</span>
+                    Variety{' '}
+                    {availableVarieties.length > 0 && <span className="text-red-500">*</span>}
                   </label>
                   <select
                     name="variety"
                     value={formik.values.variety}
                     onChange={formik.handleChange}
                     onBlur={formik.handleBlur}
-                    className={`w-full px-4 py-2.5 rounded-xl border text-sm bg-white focus:outline-none focus:ring-2 transition ${
-                      formik.touched.category && formik.errors.category
+                    disabled={
+                      categoriesLoading ||
+                      !formik.values.category ||
+                      availableVarieties.length === 0
+                    }
+                    className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 transition ${
+                      categoriesLoading ||
+                      !formik.values.category ||
+                      availableVarieties.length === 0
+                        ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                        : 'bg-white'
+                    } ${
+                      formik.touched.variety && formik.errors.variety
                         ? 'border-red-500 focus:ring-red-200'
                         : 'border-gray-200 focus:border-emerald-500 focus:ring-emerald-100'
                     }`}
                   >
-                    <option value="">Select Variety</option>
-                    <option value="Bell Pepper - Green">Bell Pepper - Green</option>
-                    <option value="Bell Pepper - Red/Yellow">Bell Pepper - Red/Yellow</option>
-                    <option value="Salad Cucumber">Salad Cucumber</option>
-                    <option value="Cherry Tomatoes">Cherry Tomatoes</option>
-                    <option value="Beefsteak Tomatoes">Beefsteak Tomatoes</option>
-                    <option value="Hydroponic Lettuce">Hydroponic Lettuce</option>
-                    <option value="Other">Other Variety</option>
+                    <option value="">
+                      {!formik.values.category
+                        ? 'Select a category first'
+                        : availableVarieties.length === 0
+                        ? 'No varieties added for this category'
+                        : 'Select Variety'}
+                    </option>
+                    {availableVarieties.map((variety, idx) => (
+                      <option key={`${variety}-${idx}`} value={variety}>
+                        {variety}
+                      </option>
+                    ))}
                   </select>
-                  {formik.touched.category && formik.errors.category && (
+                  {formik.touched.variety && formik.errors.variety && (
                     <p className="text-red-500 text-xs mt-1 font-medium">{formik.errors.variety}</p>
                   )}
                 </div>

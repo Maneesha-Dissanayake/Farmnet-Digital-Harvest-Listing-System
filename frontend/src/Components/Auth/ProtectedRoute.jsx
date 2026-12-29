@@ -4,9 +4,14 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 export default function ProtectedRoute({ allowedRoles }) {
   const location = useLocation();
 
-  // Retrieve user session from localStorage
-  const user = JSON.parse(localStorage.getItem('user'));
+  // Safe Retrieve user session from localStorage
   const token = localStorage.getItem('token');
+  let user = null;
+  try {
+    user = JSON.parse(localStorage.getItem('user'));
+  } catch {
+    user = null;
+  }
 
   //  Guest Check
   if (!user && !token) {

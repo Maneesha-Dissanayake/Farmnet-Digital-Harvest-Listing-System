@@ -2,58 +2,170 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 
 function Footer() {
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
-    <footer className="w-full mt-16 font-sans">
-      {/* Main Footer Links Section */}
-      <div className="bg-[#f8fafc] text-slate-700 pt-12 pb-8 border-t border-slate-200">
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-5 gap-8 mb-12">
-          
-          {/* Column 1: Brand Info */}
-          <div className="md:col-span-2 space-y-4">
-            <h4 className="text-xl font-bold text-emerald-700">FarmNet</h4>
-            <p className="text-slate-500 text-sm max-w-sm leading-relaxed">
-              Empowering the agricultural future of Sri Lanka through technology, transparency, and trust.
+    <footer className="w-full font-sans bg-white text-slate-700 border-t-2 border-emerald-600/20">
+      <div className="max-w-7xl mx-auto px-6 py-14">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10">
+          {/* Column 1: Brand & Contact */}
+          <div className="lg:col-span-2 space-y-4">
+            <Link to="/" className="inline-flex items-center gap-2.5 group">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-700 text-white font-bold text-lg shadow-sm group-hover:bg-emerald-600 transition">
+                F
+              </span>
+              <span className="text-xl font-bold text-slate-900 tracking-tight">
+                Farm<span className="text-emerald-700">Net</span>
+              </span>
+            </Link>
+
+            <p className="text-sm text-slate-600 max-w-sm leading-relaxed">
+              Digital Harvest Listing System empowering Sri Lankan farmers and
+              buyers with direct trade, verified seller profiles, real-time chat,
+              and transparent reviews.
             </p>
+
+            <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-medium text-emerald-800">
+              <span className="h-2 w-2 rounded-full bg-emerald-600 animate-pulse" />
+              Direct Farm-to-Buyer Marketplace
+            </div>
+
+            <div className="pt-2 space-y-1.5 text-sm text-slate-600">
+              <p>Homagama, Western Province, Sri Lanka</p>
+              <a
+                href="mailto:support@farmnet.lk"
+                className="inline-block font-medium text-emerald-700 hover:text-emerald-600 transition"
+              >
+                support@farmnet.lk
+              </a>
+            </div>
           </div>
 
           {/* Column 2: Marketplace */}
-          <div className="space-y-3">
-            <h5 className="font-bold text-slate-900 text-sm">Marketplace</h5>
-            <ul className="space-y-2 text-sm text-slate-500">
-              <li><Link to="/products" className="hover:text-emerald-600 transition">Vegetables</Link></li>
-              <li><Link to="/products" className="hover:text-emerald-600 transition">Fruits</Link></li>
-              <li><Link to="/products" className="hover:text-emerald-600 transition">Rice Varieties</Link></li>
-              <li><Link to="/products" className="hover:text-emerald-600 transition">Spices & Others</Link></li>
+          <div className="space-y-3.5">
+            <h5 className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+              Marketplace
+            </h5>
+            <ul className="space-y-2.5 text-sm text-slate-600">
+              <li>
+                <Link to="/products" className="hover:text-emerald-700 transition">
+                  Browse All Harvests
+                </Link>
+              </li>
+              <li>
+                <Link to="/products?category=vegetables" className="hover:text-emerald-700 transition">
+                  Vegetables
+                </Link>
+              </li>
+              <li>
+                <Link to="/products?category=fruits" className="hover:text-emerald-700 transition">
+                  Fruits
+                </Link>
+              </li>
+              <li>
+                <Link to="/products?category=rice" className="hover:text-emerald-700 transition">
+                  Rice Varieties
+                </Link>
+              </li>
+              <li>
+                <Link to="/products?category=spices" className="hover:text-emerald-700 transition">
+                  Spices &amp; Others
+                </Link>
+              </li>
             </ul>
           </div>
 
-          {/* Column 3: Company */}
-          <div className="space-y-3">
-            <h5 className="font-bold text-slate-900 text-sm">Company</h5>
-            <ul className="space-y-2 text-sm text-slate-500">
-              <li><Link to="/about" className="hover:text-emerald-600 transition">About Us</Link></li>
-              <li><Link to="/mission" className="hover:text-emerald-600 transition">Our Mission</Link></li>
-              <li><Link to="/contact" className="hover:text-emerald-600 transition">Contact Us</Link></li>
-              <li><Link to="/support" className="hover:text-emerald-600 transition">Support</Link></li>
+          {/* Column 3: Account & Platform */}
+          <div className="space-y-3.5">
+            <h5 className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+              Platform
+            </h5>
+            <ul className="space-y-2.5 text-sm text-slate-600">
+              <li>
+                <Link to="/dashboard" className="hover:text-emerald-700 transition">
+                  Dashboard
+                </Link>
+              </li>
+              <li>
+                <Link to="/chat" className="hover:text-emerald-700 transition">
+                  Messages &amp; Chat
+                </Link>
+              </li>
+              <li>
+                <Link to="/login" className="hover:text-emerald-700 transition">
+                  Sign In
+                </Link>
+              </li>
+              <li>
+                <Link to="/register" className="hover:text-emerald-700 transition">
+                  Create Account
+                </Link>
+              </li>
+              <li>
+                <Link to="/about" className="hover:text-emerald-700 transition">
+                  About Us
+                </Link>
+              </li>
             </ul>
           </div>
 
-          {/* Column 4: Legal */}
-          <div className="space-y-3">
-            <h5 className="font-bold text-slate-900 text-sm">Legal</h5>
-            <ul className="space-y-2 text-sm text-slate-500">
-              <li><Link to="/privacy" className="hover:text-emerald-600 transition">Privacy Policy</Link></li>
-              <li><Link to="/terms" className="hover:text-emerald-600 transition">Terms of Service</Link></li>
-              <li><Link to="/buyer-agreement" className="hover:text-emerald-600 transition">Buyer Agreement</Link></li>
-              <li><Link to="/seller-agreement" className="hover:text-emerald-600 transition">Seller Agreement</Link></li>
+          {/* Column 4: Support & Legal */}
+          <div className="space-y-3.5">
+            <h5 className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+              Legal &amp; Support
+            </h5>
+            <ul className="space-y-2.5 text-sm text-slate-600">
+              <li>
+                <Link to="/contact" className="hover:text-emerald-700 transition">
+                  Contact &amp; Support
+                </Link>
+              </li>
+              <li>
+                <Link to="/privacy" className="hover:text-emerald-700 transition">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link to="/terms" className="hover:text-emerald-700 transition">
+                  Terms of Service
+                </Link>
+              </li>
+              <li>
+                <Link to="/buyer-agreement" className="hover:text-emerald-700 transition">
+                  Buyer Agreement
+                </Link>
+              </li>
+              <li>
+                <Link to="/seller-agreement" className="hover:text-emerald-700 transition">
+                  Seller Agreement
+                </Link>
+              </li>
             </ul>
           </div>
-
         </div>
 
-        {/* Bottom Copyright Notice */}
-        <div className="max-w-7xl mx-auto px-6 border-t border-slate-200 pt-6 text-center text-xs text-slate-400">
-          © 2026 FarmNet Agricultural Marketplace. All rights reserved.
+        {/* Bottom Bar */}
+        <div className="mt-12 pt-6 border-t border-emerald-100 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+          <p>© {new Date().getFullYear()} FarmNet Agricultural Marketplace. All rights reserved.</p>
+
+          <button
+            type="button"
+            onClick={scrollToTop}
+            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 font-medium text-emerald-800 hover:bg-emerald-100 transition cursor-pointer"
+          >
+            Back to top
+            <svg
+              className="h-3.5 w-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
+            </svg>
+          </button>
         </div>
       </div>
     </footer>
