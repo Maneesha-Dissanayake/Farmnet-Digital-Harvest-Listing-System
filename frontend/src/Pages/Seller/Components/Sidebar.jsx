@@ -85,7 +85,6 @@ function Sidebar({unreadCount = 0}) {
 
   return (
     <> {/* React Fragment to avoid unnecessary div */}
-      {/* 1. Mobile Hamburger / Close Floating Toggle Button */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
