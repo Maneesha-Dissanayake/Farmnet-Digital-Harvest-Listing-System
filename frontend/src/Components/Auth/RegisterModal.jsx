@@ -51,14 +51,28 @@ export default function Register() {
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setProfilePreview(reader.result);
-        setFormData((prev) => ({ ...prev, profileImage: reader.result }));
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      setErrorMessage('Only JPG, PNG, or WEBP images are allowed.');
+      e.target.value = '';
+      return;
     }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setErrorMessage('Image size must be less than 5MB.');
+      e.target.value = '';
+      return;
+    }
+
+    setErrorMessage('');
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setProfilePreview(reader.result);
+      setFormData((prev) => ({ ...prev, profileImage: reader.result }));
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSubmit = async (e) => {
@@ -203,13 +217,13 @@ export default function Register() {
               </div>
               <div>
                 <p className="text-xs font-semibold text-gray-700 leading-tight">Profile Picture</p>
-                <p className="text-[10px] text-gray-400">JPG, PNG up to 20MB</p>
+                <p className="text-[10px] text-gray-400">JPG, PNG up to 5MB</p>
               </div>
               <input
                 type="file"
                 ref={fileInputRef}
                 onChange={handleImageChange}
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 className="hidden"
               />
             </div>
