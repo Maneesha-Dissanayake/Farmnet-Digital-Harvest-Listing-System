@@ -544,6 +544,18 @@ const markMessagesAsRead = async (req, res) => {
         });
       }
 
+      // Allow Delete for Everyone only within 6 hours
+      const SIX_HOURS = 6 * 60 * 60 * 1000;
+
+      const messageAge = Date.now() - new Date(message.createdAt).getTime();
+
+      if (messageAge > SIX_HOURS) {
+        return res.status(403).json({
+          success: false,
+          message: "You can only delete messages for everyone within 6 hours",
+        });
+      }
+
       // Delete attachment from Cloudinary
       if (message.fileUrl) {
         const resourceType =

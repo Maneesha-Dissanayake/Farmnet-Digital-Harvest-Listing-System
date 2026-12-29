@@ -15,6 +15,11 @@ function MessageList({ messages,isTyping,typingUser,onDeleteMessage }) {
       >
       {messages.map((message) => {
         const isMe = message.sender === "me";
+        const SIX_HOURS = 6 * 60 * 60 * 1000;
+
+        const canDeleteForEveryone =
+          message.createdAt &&
+          Date.now() - new Date(message.createdAt).getTime() <= SIX_HOURS;
 
         return (
           <div
@@ -59,18 +64,17 @@ function MessageList({ messages,isTyping,typingUser,onDeleteMessage }) {
                   🗑️ Delete for Me
                 </button>
 
-                {isMe && (
-                  <button
-                    onClick={() => {
-                      onDeleteMessage(message.id, "everyone");
-                      setActiveMenu(null);
-                    }}
-                    className="block w-full px-4 py-2 text-left text-xs text-red-600 hover:bg-red-50"
-                  >
-                    🗑️ Delete for Everyone
-                  </button>
-                )}
-
+                {isMe && canDeleteForEveryone && (
+                    <button
+                      onClick={() => {
+                        onDeleteMessage(message.id, "everyone");
+                        setActiveMenu(null);
+                      }}
+                      className="block w-full px-4 py-2 text-left text-xs text-red-600 hover:bg-red-50"
+                    >
+                      🗑️ Delete for Everyone
+                    </button>
+                  )}
               </div>
             )}  
             {message.fileUrl && message.messageType === "image" ? (

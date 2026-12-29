@@ -193,9 +193,11 @@ const newMessage = {
   fileUrl: data.fileUrl,
   fileName: data.fileName,
   isRead: data.isRead || false,
+  createdAt: data.createdAt,
   time: new Date(data.createdAt || Date.now()).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
+    
   }),
 };
 
@@ -319,6 +321,7 @@ if (!socket.connected) {
           fileUrl: msg.fileUrl,
           fileName: msg.fileName,
           isRead: msg.isRead,
+          createdAt: msg.createdAt,
           time: new Date(msg.createdAt).toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
@@ -393,6 +396,7 @@ if (!socket.connected) {
           fileUrl: savedMessage.fileUrl,
           fileName: savedMessage.fileName,
           isRead: savedMessage.isRead,
+          createdAt: savedMessage.createdAt,
           time: new Date(savedMessage.createdAt).toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
