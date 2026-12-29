@@ -107,11 +107,28 @@ return () => {
                 : "bg-white hover:bg-gray-50"
             }`}
           >
-            <img
-              src={user.image || "/default-profile.png"}
-              alt={user.name}
-              className="h-10 w-10 shrink-0 rounded-full object-cover"
-            />
+            <div className="relative h-10 w-10 shrink-0">
+
+              <img
+                src={user.image}
+                alt={user.name}
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                  e.currentTarget.nextElementSibling.style.display = "flex";
+                }}
+                className="h-10 w-10 rounded-full object-cover"
+                style={{ display: user.image ? "block" : "none" }}
+              />
+
+              <div
+                className="h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-700"
+                style={{ display: user.image ? "none" : "flex" }}
+              >
+                {(user.name || "U").trim().charAt(0).toUpperCase()}
+              </div>
+
+            </div>
+            
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="truncate text-[13px] font-semibold text-gray-800">
