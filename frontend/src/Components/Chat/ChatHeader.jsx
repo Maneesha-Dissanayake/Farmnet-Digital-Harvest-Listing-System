@@ -1,6 +1,6 @@
 import React from "react";
 
-function ChatHeader({ user, isOnline }) {
+function ChatHeader({ user, isOnline,onReport,showReport }) {
   return (
     <header className="flex h-[60px] shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4">
       <div className="flex items-center gap-2">
@@ -25,13 +25,18 @@ function ChatHeader({ user, isOnline }) {
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-md bg-emerald-950 text-sm">
-          🌿
+      {showReport && (
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onReport}
+            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+            title="Report User"
+          >
+            <span>⚑</span>
+            Report
+          </button>
         </div>
-
-        <div className="h-8 w-16 rounded-md border border-gray-100 bg-white"></div>
-      </div>
+      )}
     </header>
   );
 }

@@ -15,10 +15,9 @@ import {
   FiChevronRight
 } from 'react-icons/fi';
 
-// 1. Import your transparent FarmNet Logo image
-import farmNetLogo from '../../../Assets/logo/favicon.png';
 
-function Sidebar() {
+
+function Sidebar({unreadCount = 0}) {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
 
@@ -42,9 +41,9 @@ function Sidebar() {
     },
     { 
       name: 'Chat', 
-      path: '/seller-chat?user=seller001', 
+      path: '/chat',
       icon: <FiMessageSquare className="text-lg" />, 
-      badge: 4 // Unread chat counter
+      badge: unreadCount // Unread chat counter
     },
     { 
       name: 'Post New Advertisement', 
@@ -113,13 +112,7 @@ function Sidebar() {
         <div>
           {/* Logo & Technological Stewardship Header */}
           <div className="flex flex-col items-start px-2 pb-6 mb-6 border-b border-white/10">
-            <NavLink to="/dashboard" onClick={handleNavClick} className="inline-block">
-              <img 
-                src={farmNetLogo} 
-                alt="FarmNet Logo" 
-                className="h-16 md:h-18 w-auto object-contain transition-transform hover:scale-105 [filter:drop-shadow(0_1px_2px_rgba(255,255,255,0.4))]"
-              />
-            </NavLink>
+            
             <span className="text-[9.5px] font-extrabold tracking-widest text-[#E0E3E5] uppercase mt-2.5 text-left opacity-90">
               TECHNOLOGICAL STEWARDSHIP
             </span>
@@ -150,7 +143,7 @@ function Sidebar() {
                     </div>
 
                     {/* Badge for Chat */}
-                    {item.badge && (
+                    {item.badge > 0 && (
                       <span
                         className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                           isActive

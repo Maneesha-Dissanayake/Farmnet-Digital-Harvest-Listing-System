@@ -59,7 +59,7 @@ function Nav() {
         {/* Brand / Logo Image Only */}
         <NavLink to="/mainhome" className="flex items-center">
           <img src="/favicon.png" alt="FarmNet Logo" className="h-16 w-auto object-contain" />
-        </NavLink>
+        </NavLink> 
 
         {/* Desktop Links */}
         <div className="hidden md:flex space-x-8 font-medium">

@@ -1,9 +1,11 @@
+import { useNavigate } from "react-router-dom";
 import React, { useEffect,useState } from "react";
 
 
 function ChatSidebar({ selectedUser, setSelectedUser, unreadCounts, setUnreadCounts,currentUserId }) {
   const [search, setSearch] = useState("");
   const [users, setUsers] = useState([]);
+  const navigate = useNavigate();
 
   useEffect(() => {
   const loadConversations = async () => {
@@ -29,7 +31,17 @@ function ChatSidebar({ selectedUser, setSelectedUser, unreadCounts, setUnreadCou
       if (data.success) {
         console.log("CHAT CARDS:", data.data);
         setUsers(data.data);
-      }
+
+        setUnreadCounts((prev) => {
+          const updated = { ...prev };
+
+          data.data.forEach((user) => {
+            updated[user.userId] = user.unreadCount || 0;
+          });
+
+          return updated;
+        });
+        }
     } catch (error) {
       console.error("Failed to load conversations:", error);
     }
@@ -73,20 +85,24 @@ return () => {
             key={user.conversationId}
             onClick={() => {
               setSelectedUser({
-                id: user.id,
+                id: user.conversationId,
+                conversationId: user.conversationId,
                 userId: user.userId,
                 name: user.name,
                 image: user.image,
                 productId: user.productId,
                 status: "ACTIVE NEGOTIATION",
               });
+
               setUnreadCounts((prev) => ({
                 ...prev,
                 [user.userId]: 0,
               }));
+
+              navigate(`/chat?recipient=${user.userId}&product=${user.productId}`);
             }}
             className={`flex cursor-pointer items-center gap-2 border-b border-gray-200 px-3 py-3 ${
-              selectedUser.id === user.id
+              selectedUser.id === user.conversationId
                 ? "bg-emerald-50"
                 : "bg-white hover:bg-gray-50"
             }`}

@@ -11,7 +11,7 @@ function MessageList({ messages,isTyping,typingUser,onDeleteMessage }) {
   return (
     <div
         onClick={() => setActiveMenu(null)}
-        className="min-h-0 flex-1 overflow-y-auto bg-white px-5 py-4"
+        className="min-h-0 flex-1 overflow-y-auto bg-[#F0FDF4] px-5 py-4"
       >
       {messages.map((message) => {
         const isMe = message.sender === "me";
@@ -27,7 +27,7 @@ function MessageList({ messages,isTyping,typingUser,onDeleteMessage }) {
             <div
               className={`relative max-w-[72%] rounded-xl px-3 py-2 pr-9 text-[14px] leading-relaxed ${
                 isMe
-                  ? "border border-emerald-50 bg-emerald-50/30 text-emerald-950 shadow-sm"
+                  ? "border border-emerald-200 bg-[#DCFCE7] text-emerald-950 shadow-sm"
                   : "border border-gray-200 bg-white text-gray-800 shadow-sm"
               }`}
             >

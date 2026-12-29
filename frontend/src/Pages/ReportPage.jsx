@@ -41,6 +41,13 @@ const MAX_MESSAGE_LENGTH = 500;
 
 const ReportPage = () => {
   const navigate = useNavigate();
+  const params = new URLSearchParams(window.location.search);
+
+  const reportedUserId = params.get('reportedUserId') || '';
+  const reportedUserName = params.get('reportedUserName') || '';
+  const chatReporterRole = params.get('reporterRole') || '';
+  const reportedUserRole = params.get('reportedUserRole') || '';
+  const isChatReport = Boolean(reportedUserId);
 
   const [evidenceFile, setEvidenceFile] = useState(null);
   const [evidencePreview, setEvidencePreview] = useState(null);
@@ -70,12 +77,22 @@ const ReportPage = () => {
 
   const formik = useFormik({
     initialValues: {
-      reporterRole: '',
-      reason: '',
-      message: '',
-    },
+    reporterRole: chatReporterRole,
+    reason: '',
+    message: '',
+  },
     validationSchema,
     onSubmit: async (values, { resetForm }) => {
+       // Chat report user details validation
+        if (isChatReport && (!reportedUserId || !reportedUserRole || !chatReporterRole)) {
+          Swal.fire({
+            icon: 'error',
+            title: 'Invalid Report',
+            text: 'Chat user details are missing. Please try again.',
+          });
+          return;
+        }
+
       const token = localStorage.getItem('token');
       if (!token) {
         Swal.fire({
@@ -103,6 +120,10 @@ const ReportPage = () => {
         formData.append('reporterRole', values.reporterRole);
         formData.append('reason', values.reason);
         formData.append('message', values.message.trim());
+
+        formData.append('reportedUserId', reportedUserId);
+        formData.append('reportedUserName', reportedUserName);
+        formData.append('reportedUserRole', reportedUserRole);
 
         if (evidenceFile) {
           formData.append('evidenceImage', evidenceFile);
@@ -211,6 +232,19 @@ const ReportPage = () => {
 
         {/* Form */}
         <form onSubmit={formik.handleSubmit} className="mt-7 space-y-6">
+
+           {/* Reported User Details */}
+          {reportedUserId && (
+            <div className="mb-5 p-4 rounded-xl bg-red-50 border border-red-100">
+              <p className="text-sm font-semibold text-gray-800">
+                Reporting: {reportedUserName}
+              </p>
+              <p className="text-xs text-gray-500 mt-1">
+                User Role: {reportedUserRole}
+              </p>
+            </div>
+          )}
+
           {/* Role selection */}
           <div>
             <label className="block text-sm font-bold text-gray-800 mb-2.5">
@@ -231,6 +265,7 @@ const ReportPage = () => {
                   value="buyer"
                   checked={formik.values.reporterRole === 'buyer'}
                   onChange={() => handleRoleChange('buyer')}
+                  disabled={isChatReport}
                   className="sr-only"
                 />
 
@@ -270,6 +305,7 @@ const ReportPage = () => {
                   value="seller"
                   checked={formik.values.reporterRole === 'seller'}
                   onChange={() => handleRoleChange('seller')}
+                  disabled={isChatReport}
                   className="sr-only"
                 />
 

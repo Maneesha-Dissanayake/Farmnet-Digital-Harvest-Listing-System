@@ -54,7 +54,11 @@ exports.protect = async (req, res, next) => {
 
       return next();
     } catch (error) {
-      return res.status(401).json({ message: 'Not authorized, token failed' });
+      console.error("JWT AUTH ERROR:", error.message);
+
+      return res.status(401).json({
+        message: 'Not authorized, token failed'
+      });
     }
   }
 
