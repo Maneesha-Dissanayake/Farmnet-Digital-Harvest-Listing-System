@@ -1,12 +1,14 @@
 import {io} from "socket.io-client";
 
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import ChatSidebar from "../../Components/Chat/ChatSidebar";
 import ChatHeader from "../../Components/Chat/ChatHeader";
 import MessageList from "../../Components/Chat/MessageList";
 import MessageInput from "../../Components/Chat/MessageInput";
 import Sidebar from "../Seller/Components/Sidebar";
+
 
 
 // Mark conversation messages as read
@@ -43,6 +45,7 @@ const socket = io("http://localhost:5000", {
 });
 function ChatPage() {
 const params = new URLSearchParams(window.location.search);
+const navigate = useNavigate();
 
 // Values ​​coming from the ProductDetails page
 const recipientId = params.get("recipient");
@@ -119,6 +122,30 @@ useEffect(() => {
 
   const selectedUserId = selectedUser.userId;
   const selectedProductId = selectedUser.productId || productId;
+
+ 
+  // Report selected user - Buyer and Seller
+  const handleReport = () => {
+  if (!selectedUserId) {
+    alert("Please select a user first.");
+    return;
+  }
+
+  if (!currentUserRole || !["buyer", "seller"].includes(currentUserRole)) {
+    alert("Invalid user role. Please log in again.");
+    return;
+  }
+
+  const reportedUserRole =
+    currentUserRole === "buyer" ? "seller" : "buyer";
+
+  navigate(
+    `/report?reportedUserId=${encodeURIComponent(selectedUserId)}&reportedUserName=${encodeURIComponent(
+      selectedUser.name || ""
+    )}&reporterRole=${currentUserRole}&reportedUserRole=${reportedUserRole}`
+  );
+};
+
   const [messages, setMessages] = useState([]);
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [isTyping, setIsTyping] = useState(false);
@@ -460,6 +487,8 @@ if (!socket.connected) {
           <ChatHeader
             user={selectedUser}
             isOnline={onlineUsers.includes(selectedUserId)}
+            onReport={handleReport}
+            showReport={true}
           />
 
           <MessageList

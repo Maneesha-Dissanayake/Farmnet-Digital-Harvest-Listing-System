@@ -7,6 +7,17 @@ const reportSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     },
+    reportedUser: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: false,
+      default: null,
+    },
+    reportedUserRole: {
+      type: String,
+      enum: ['buyer', 'seller'],
+      required: false,
+    },
     reportedItem: {
       type: mongoose.Schema.Types.ObjectId,
       required: false,
