@@ -4,12 +4,14 @@ import axios from 'axios';
 import Swal from 'sweetalert2';
 import { FiEdit2, FiTrash2, FiSearch} from 'react-icons/fi';
 import Sidebar from './Components/Sidebar';
+import { io } from "socket.io-client";
 
 function Dashboard() {
   const navigate = useNavigate();
   const [myListings, setMyListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState(''); //serach bar
+  const [unreadCount, setUnreadCount] = useState(0);
 
   // Fetch only this seller's advertisements
   useEffect(() => {
@@ -38,6 +40,63 @@ function Dashboard() {
     };
 
     fetchMyListings();
+  }, []);
+
+  // Fetch and update unread chat messages
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
+    const sellerId = currentUser.id || currentUser._id;
+
+    if (!token || !sellerId) return;
+
+    const fetchUnreadCount = async () => {
+      try {
+        const response = await axios.get(
+          `http://localhost:5000/api/chat/conversations/${sellerId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        if (response.data.success) {
+          const totalUnread = response.data.data.reduce(
+            (total, conversation) =>
+              total + Number(conversation.unreadCount || 0),
+            0
+          );
+
+          setUnreadCount(totalUnread);
+        }
+      } catch (error) {
+        console.error("Failed to load unread messages:", error);
+      }
+    };
+
+    // Initial unread count
+    fetchUnreadCount();
+
+    // Real-time message notification
+    const chatSocket = io("http://localhost:5000", {
+      autoConnect: false,
+      auth: { token },
+    });
+
+    const handleReceiveMessage = (data) => {
+      if (String(data.receiverId) === String(sellerId)) {
+        fetchUnreadCount();
+      }
+    };
+
+    chatSocket.on("receiveMessage", handleReceiveMessage);
+    chatSocket.connect();
+
+    return () => {
+      chatSocket.off("receiveMessage", handleReceiveMessage);
+      chatSocket.disconnect();
+    };
   }, []);
 
   // Delete advertisement
@@ -93,7 +152,7 @@ function Dashboard() {
 
   return (
     <div className="flex min-h-screen bg-gray-50/50 font-sans w-full">
-      <Sidebar />
+      <Sidebar unreadCount={unreadCount} />
 
       <main className="flex-1 flex flex-col w-full overflow-hidden">
         <div className="flex-1 p-6 md:p-8 lg:p-10 overflow-y-auto">

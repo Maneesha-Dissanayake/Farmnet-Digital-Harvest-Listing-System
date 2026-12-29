@@ -8,6 +8,7 @@ import ChatHeader from "../../Components/Chat/ChatHeader";
 import MessageList from "../../Components/Chat/MessageList";
 import MessageInput from "../../Components/Chat/MessageInput";
 import Sidebar from "../Seller/Components/Sidebar";
+import Nav from "../../Components/Nav";
 
 
 
@@ -192,9 +193,11 @@ const newMessage = {
   fileUrl: data.fileUrl,
   fileName: data.fileName,
   isRead: data.isRead || false,
+  createdAt: data.createdAt,
   time: new Date(data.createdAt || Date.now()).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
+    
   }),
 };
 
@@ -318,6 +321,7 @@ if (!socket.connected) {
           fileUrl: msg.fileUrl,
           fileName: msg.fileName,
           isRead: msg.isRead,
+          createdAt: msg.createdAt,
           time: new Date(msg.createdAt).toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
@@ -392,6 +396,7 @@ if (!socket.connected) {
           fileUrl: savedMessage.fileUrl,
           fileName: savedMessage.fileName,
           isRead: savedMessage.isRead,
+          createdAt: savedMessage.createdAt,
           time: new Date(savedMessage.createdAt).toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
@@ -464,10 +469,14 @@ if (!socket.connected) {
       />
     )}
 
-    {/* CHAT MAIN CONTENT */}
-    <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+    
+          {/* CHAT MAIN CONTENT */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
 
-      <div className="flex min-h-0 flex-1 w-full overflow-hidden">
+        {/* BUYER NAVIGATION BAR ONLY */}
+        {currentUserRole === "buyer" && <Nav />}
+
+        <div className="flex min-h-0 flex-1 w-full overflow-hidden">
 
         {/* CHAT CONVERSATION LIST */}
         {(currentUserRole === "seller" ||
