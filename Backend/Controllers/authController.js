@@ -283,6 +283,15 @@ exports.updateUserProfile = async (req, res) => {
     if (req.body.farmAddress !== undefined) user.farmAddress = req.body.farmAddress.trim();
     if (req.body.contactNumber !== undefined) user.contactNumber = req.body.contactNumber.trim();
     if (req.body.about !== undefined) user.about = req.body.about.trim();
+    if (req.body.socialLinks !== undefined) {
+      user.socialLinks = {
+        facebook: (req.body.socialLinks.facebook || '').trim(),
+        instagram: (req.body.socialLinks.instagram || '').trim(),
+        whatsapp: (req.body.socialLinks.whatsapp || '').trim(),
+        youtube: (req.body.socialLinks.youtube || '').trim(),
+        website: (req.body.socialLinks.website || '').trim(),
+      };
+    }
 
     const updatedUser = await user.save();
 
@@ -298,6 +307,7 @@ exports.updateUserProfile = async (req, res) => {
         about: updatedUser.about,
         profileImage: updatedUser.profileImage || '',
         displayName: updatedUser.fullName || updatedUser.username || updatedUser.email,
+        socialLinks: updatedUser.socialLinks,
       },
     });
   } catch (error) {
