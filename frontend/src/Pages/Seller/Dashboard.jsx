@@ -177,39 +177,6 @@ function Dashboard() {
             </div>
           </div>
 
-          {/* Statistics Cards */}{/*}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-            <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-5">
-              <div className="w-12 h-12 rounded-full bg-emerald-50 flex items-center justify-center shrink-0">
-                <FiList className="text-emerald-600 text-xl" />
-              </div>
-              <div>
-                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wide">Total Listings</p>
-                <h2 className="text-2xl font-black text-gray-900">{myListings.length}</h2>
-              </div>
-            </div>
-
-            <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-5">
-              <div className="w-12 h-12 rounded-full bg-orange-50 flex items-center justify-center shrink-0">
-                <FiMessageSquare className="text-orange-500 text-xl" />
-              </div>
-              <div>
-                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wide">Chats</p>
-                <h2 className="text-2xl font-black text-gray-900">Active</h2>
-              </div>
-            </div>
-
-            <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-5">
-              <div className="w-12 h-12 rounded-full bg-emerald-50 flex items-center justify-center shrink-0">
-                <FiStar className="text-emerald-600 text-xl" />
-              </div>
-              <div>
-                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wide">Rating</p>
-                <h2 className="text-2xl font-black text-gray-900">4.9 / 5.0</h2>
-              </div>
-            </div>
-          </div>*/}
-
           {/* Listings Table */}
           <div className="bg-white border border-gray-100 rounded-2xl shadow-sm w-full overflow-hidden flex flex-col">
             <div className="px-6 py-5 border-b border-gray-100">
