@@ -9,7 +9,11 @@ const {
     getAdvertisementById,
     updateAdvertisement,
     deleteAdvertisement,
-    getPublicCategories
+    getPublicCategories,
+    recordAdView,
+    recordAdChat,
+    getSellerAnalytics,
+
 } = require('../Controllers/AdvertiestmentCont');
 
 router.post('/', protect, upload.array('images', 5), createAdvertisement);
@@ -20,11 +24,17 @@ router.get('/my-ads', protect, getMyAdvertisements);
 
 router.get('/categories', getPublicCategories);
 
+router.get('/analytics/seller', protect, getSellerAnalytics);
+
 router.get('/:id', getAdvertisementById);
 
 router.put('/:id', upload.array('images', 5), updateAdvertisement); // Update advertisement by ID
 
 router.delete('/:id', deleteAdvertisement);
+
+router.post('/:id/view', protect, recordAdView);
+
+router.post('/:id/chat-click', protect, recordAdChat);
 
 module.exports = router;
 

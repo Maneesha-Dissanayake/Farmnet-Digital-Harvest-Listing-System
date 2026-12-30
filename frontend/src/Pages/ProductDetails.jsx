@@ -137,6 +137,26 @@ const ProductDetails = () => {
     syncSellerProfile();
   }, [product]);
 
+  // Track buyer view
+  useEffect(() => {
+    const trackView = async () => {
+      const token = localStorage.getItem('token');
+      if (!token || !id || currentUserRole !== 'buyer') return;
+
+      try {
+        await axios.post(
+          `http://localhost:5000/api/advertisements/${id}/view`,
+          {},
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+      } catch (err) {
+        console.error('View tracking failed:', err);
+      }
+    };
+
+    trackView();
+  }, [id, currentUserRole]);
+
   // Fetch advertisement details from Express backend
   useEffect(() => {
     const fetchAdvertisement = async () => {
@@ -782,6 +802,15 @@ const ProductDetails = () => {
                         console.log("CONVERSATION:", response.data);
 
                         if (response.data.success) {
+                          if (currentUserRole === 'buyer' && id) {
+                            axios
+                              .post(
+                                `http://localhost:5000/api/advertisements/${id}/chat-click`,
+                                {},
+                                { headers: { Authorization: `Bearer ${token}` } }
+                              )
+                              .catch(() => {});
+                          }
                           const chatUrl = `/chat?recipient=${sellerId}&product=${product._id}&name=${encodeURIComponent(sellerName)}&image=${encodeURIComponent(sellerAvatar || "")}`;
 
                           console.log("CHAT URL:", chatUrl);

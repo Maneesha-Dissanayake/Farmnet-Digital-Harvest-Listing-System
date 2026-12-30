@@ -13,7 +13,8 @@ import {
   FiMenu,
   FiX,
   FiFlag,
-  FiChevronRight
+  FiChevronRight,
+  FiBarChart2
 } from 'react-icons/fi';
 
 
@@ -61,6 +62,11 @@ function Sidebar({unreadCount = 0}) {
       path: '/dashboard/about', 
       icon: <FiInfo className="text-lg" /> 
     },
+    {
+      name: 'Analytics',
+      path: '/seller-analytics',
+      icon: <FiBarChart2 className="text-lg" />,
+    },
   ];
 
   // SweetAlert2 Log Out handler
@@ -85,7 +91,6 @@ function Sidebar({unreadCount = 0}) {
 
   return (
     <> {/* React Fragment to avoid unnecessary div */}
-      {/* 1. Mobile Hamburger / Close Floating Toggle Button */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -105,7 +110,7 @@ function Sidebar({unreadCount = 0}) {
 
       {/* 3. Main Responsive Sidebar Drawer (Width updated to w-72) */}
       <aside
-        className={`fixed md:static inset-y-0 left-0 z-40 w-72 min-h-screen bg-[#2D3133] border-r border-white/10 flex flex-col justify-between p-5 select-none shadow-2xl transition-transform duration-300 ease-in-out shrink-0 ${
+        className={`fixed md:sticky md:top-0 inset-y-0 left-0 z-40 w-72 h-screen overflow-y-auto bg-[#2D3133] border-r border-white/10 flex flex-col justify-between p-5 select-none shadow-2xl transition-transform duration-300 ease-in-out shrink-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
