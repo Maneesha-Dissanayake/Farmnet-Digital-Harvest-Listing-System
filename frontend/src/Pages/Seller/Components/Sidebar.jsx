@@ -13,7 +13,8 @@ import {
   FiMenu,
   FiX,
   FiFlag,
-  FiChevronRight
+  FiChevronRight,
+  FiBarChart2
 } from 'react-icons/fi';
 
 
@@ -60,6 +61,11 @@ function Sidebar({unreadCount = 0}) {
       name: 'About Us', 
       path: '/dashboard/about', 
       icon: <FiInfo className="text-lg" /> 
+    },
+    {
+      name: 'Analytics',
+      path: '/seller-analytics',
+      icon: <FiBarChart2 className="text-lg" />,
     },
   ];
 
