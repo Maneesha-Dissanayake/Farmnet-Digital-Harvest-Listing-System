@@ -35,6 +35,13 @@ export default function EditSellerProfile() {
     farmAddress: '',
     about: '',
     profileImage: '',
+    socialLinks: {
+      facebook: '',
+      instagram: '',
+      whatsapp: '',
+      youtube: '',
+      website: '',
+    },
   });
 
   // Preview state for newly selected image
@@ -63,6 +70,13 @@ export default function EditSellerProfile() {
           farmAddress: u.farmAddress || '',
           about: u.about || '',
           profileImage: u.profileImage || '',
+          socialLinks: {
+            facebook: u.socialLinks?.facebook || '',
+            instagram: u.socialLinks?.instagram || '',
+            whatsapp: u.socialLinks?.whatsapp || '',
+            youtube: u.socialLinks?.youtube || '',
+            website: u.socialLinks?.website || '',
+          },
         };
 
         setFormData(loaded);
@@ -86,6 +100,19 @@ export default function EditSellerProfile() {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    setMessage({ type: '', text: '' });
+  };
+
+  // Handle social links input changes
+  const handleSocialChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({
+      ...prev,
+      socialLinks: {
+        ...prev.socialLinks,
+        [name]: value,
+      },
+    }));
     setMessage({ type: '', text: '' });
   };
 
@@ -220,6 +247,13 @@ export default function EditSellerProfile() {
         farmAddress: formData.farmAddress.trim(),
         about: formData.about.trim(),
         profileImage: formData.profileImage,
+        socialLinks: {
+          facebook: formData.socialLinks?.facebook || '',
+          instagram: formData.socialLinks?.instagram || '',
+          whatsapp: formData.socialLinks?.whatsapp || '',
+          youtube: formData.socialLinks?.youtube || '',
+          website: formData.socialLinks?.website || '',
+        },
       };
 
       const res = await axios.put(`${API_BASE}/auth/profile`, payload, {
@@ -591,6 +625,85 @@ export default function EditSellerProfile() {
                 <p className="text-[11px] text-gray-400 text-right mt-1">
                   {formData.about.length}/600 characters
                 </p>
+              </div>
+
+              {/* Social Media Links */}
+              <div className="pt-4 border-t border-gray-100 space-y-3">
+                <h3 className="text-sm font-semibold text-gray-800">
+                  Social Media Links <span className="text-[11px] font-normal text-gray-400">(Optional)</span>
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1.5">
+                      Facebook
+                    </label>
+                    <input
+                      type="url"
+                      name="facebook"
+                      value={formData.socialLinks.facebook}
+                      onChange={handleSocialChange}
+                      placeholder="https://facebook.com/yourpage"
+                      className="w-full px-4 py-2.5 text-sm text-gray-800 bg-gray-50 focus:bg-white border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#006948]/20 focus:border-[#006948] transition-colors"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1.5">
+                      Instagram
+                    </label>
+                    <input
+                      type="url"
+                      name="instagram"
+                      value={formData.socialLinks.instagram}
+                      onChange={handleSocialChange}
+                      placeholder="https://instagram.com/yourhandle"
+                      className="w-full px-4 py-2.5 text-sm text-gray-800 bg-gray-50 focus:bg-white border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#006948]/20 focus:border-[#006948] transition-colors"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1.5">
+                      WhatsApp
+                    </label>
+                    <input
+                      type="url"
+                      name="whatsapp"
+                      value={formData.socialLinks.whatsapp}
+                      onChange={handleSocialChange}
+                      placeholder="https://wa.me/94771234567"
+                      className="w-full px-4 py-2.5 text-sm text-gray-800 bg-gray-50 focus:bg-white border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#006948]/20 focus:border-[#006948] transition-colors"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1.5">
+                      YouTube
+                    </label>
+                    <input
+                      type="url"
+                      name="youtube"
+                      value={formData.socialLinks.youtube}
+                      onChange={handleSocialChange}
+                      placeholder="https://youtube.com/@yourchannel"
+                      className="w-full px-4 py-2.5 text-sm text-gray-800 bg-gray-50 focus:bg-white border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#006948]/20 focus:border-[#006948] transition-colors"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label className="block text-xs font-semibold text-gray-600 mb-1.5">
+                      Website
+                    </label>
+                    <input
+                      type="url"
+                      name="website"
+                      value={formData.socialLinks.website}
+                      onChange={handleSocialChange}
+                      placeholder="https://yourfarm.com"
+                      className="w-full px-4 py-2.5 text-sm text-gray-800 bg-gray-50 focus:bg-white border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#006948]/20 focus:border-[#006948] transition-colors"
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* Action Buttons */}
