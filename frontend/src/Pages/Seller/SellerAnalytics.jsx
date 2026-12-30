@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import axios from 'axios';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -17,7 +18,6 @@ import {
   FiTrendingUp,
   FiMessageSquare,
   FiLayers,
-  FiShield,
   FiCalendar,
 } from 'react-icons/fi';
 import Sidebar from './Components/Sidebar';
@@ -34,50 +34,55 @@ ChartJS.register(
   Filler
 );
 
-// Sample analytics data
-const ANALYTICS_DATA = {
-  '7d': {
-    totalViews: 486,
-    totalChats: 78,
-    dailyTrend: [
-      { label: 'Dec 24', views: 18, chats: 3 },
-      { label: 'Dec 25', views: 27, chats: 5 },
-      { label: 'Dec 26', views: 22, chats: 4 },
-      { label: 'Dec 27', views: 35, chats: 6 },
-      { label: 'Dec 28', views: 41, chats: 8 },
-      { label: 'Dec 29', views: 29, chats: 5 },
-      { label: 'Dec 30', views: 46, chats: 9 },
-    ],
-    adPerformance: [
-      { adId: '1', title: 'Highland Carrots (Grade A)', views: 142, chats: 24 },
-      { adId: '2', title: 'Jaffna Red Onions', views: 118, chats: 19 },
-      { adId: '3', title: 'Ceylon Cinnamon Quills', views: 96, chats: 15 },
-      { adId: '4', title: 'Keeri Samba Rice', views: 74, chats: 11 },
-      { adId: '5', title: 'Greenhouse Bell Peppers', views: 56, chats: 9 },
-    ],
-  },
-  '30d': {
-    totalViews: 1248,
-    totalChats: 204,
-    dailyTrend: [
-      { label: 'Week 1', views: 240, chats: 38 },
-      { label: 'Week 2', views: 310, chats: 51 },
-      { label: 'Week 3', views: 295, chats: 47 },
-      { label: 'Week 4', views: 403, chats: 68 },
-    ],
-    adPerformance: [
-      { adId: '1', title: 'Highland Carrots (Grade A)', views: 380, chats: 64 },
-      { adId: '2', title: 'Jaffna Red Onions', views: 312, chats: 52 },
-      { adId: '3', title: 'Ceylon Cinnamon Quills', views: 245, chats: 39 },
-      { adId: '4', title: 'Keeri Samba Rice', views: 186, chats: 28 },
-      { adId: '5', title: 'Greenhouse Bell Peppers', views: 125, chats: 21 },
-    ],
-  },
+const EMPTY_ANALYTICS = {
+  totalViews: 0,
+  totalChats: 0,
+  dailyTrend: [],
+  adPerformance: [],
 };
 
 function SellerAnalytics() {
   const [range, setRange] = useState('7d');
-  const currentData = ANALYTICS_DATA[range];
+  const [currentData, setCurrentData] = useState(EMPTY_ANALYTICS);
+  const [loading, setLoading] = useState(true);
+
+  // Fetch analytics when range changes
+  useEffect(() => {
+    const fetchAnalytics = async () => {
+      try {
+        setLoading(true);
+        const token = localStorage.getItem('token');
+        const config = { headers: { Authorization: `Bearer ${token}` } };
+
+        let res;
+        try {
+          res = await axios.get(
+            `http://localhost:5000/api/advertisements/analytics/seller?range=${range}`,
+            config
+          );
+        } catch (err) {
+          if (err.response?.status === 404) {
+            res = await axios.get(
+              `http://localhost:5000/api/advertisement/analytics/seller?range=${range}`,
+              config
+            );
+          } else {
+            throw err;
+          }
+        }
+
+        if (res.data?.success && res.data?.analytics) {
+          setCurrentData(res.data.analytics);
+        }
+      } catch (err) {
+        console.error('Failed to load analytics:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchAnalytics();
+  }, [range]);
 
   // Calculate summary stats
   const metrics = useMemo(() => {
@@ -292,15 +297,11 @@ function SellerAnalytics() {
             </div>
           </div>
 
-          {/* Privacy notice */}
-          <div className="bg-emerald-50 border border-emerald-200 rounded-2xl px-5 py-3.5 flex items-center gap-3 text-xs text-emerald-900">
-            <FiShield className="text-emerald-700 text-lg shrink-0" />
-            <p>
-              <span className="font-bold">Privacy Protected:</span> Only aggregated buyer
-              views and chat inquiry totals are shown here. Individual buyer details remain
-              private unless they initiate a chat with you.
-            </p>
-          </div>
+          {loading && (
+            <div className="bg-white border border-gray-100 rounded-2xl p-6 text-sm text-gray-500 shadow-sm">
+              Loading live analytics...
+            </div>
+          )}
 
           {/* Summary cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
