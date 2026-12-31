@@ -1,14 +1,19 @@
 import {io} from "socket.io-client";
 
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import ChatSidebar from "../../Components/Chat/ChatSidebar";
 import ChatHeader from "../../Components/Chat/ChatHeader";
 import MessageList from "../../Components/Chat/MessageList";
 import MessageInput from "../../Components/Chat/MessageInput";
+import Sidebar from "../Seller/Components/Sidebar";
 import Nav from "../../Components/Nav";
 
+
+
 // Mark conversation messages as read
+
 const markConversationAsRead = async (conversationId, token) => {
   if (!conversationId || !token) return;
 
@@ -26,6 +31,10 @@ const markConversationAsRead = async (conversationId, token) => {
     const data = await response.json();
     console.log("Messages marked as read:", data);
 
+    if (data.success) {
+      window.dispatchEvent(new Event("newChatMessage"));
+    }
+
   } catch (error) {
     console.error("Error marking messages as read:", error);
   }
@@ -37,6 +46,7 @@ const socket = io("http://localhost:5000", {
 });
 function ChatPage() {
 const params = new URLSearchParams(window.location.search);
+const navigate = useNavigate();
 
 // Values ​​coming from the ProductDetails page
 const recipientId = params.get("recipient");
@@ -109,10 +119,34 @@ useEffect(() => {
   };
 
   loadSelectedUser();
-}, [currentUserId, recipientId, productId]);
+}, [currentUserId, recipientId, productId, recipientName, recipientImage, token]);
 
   const selectedUserId = selectedUser.userId;
   const selectedProductId = selectedUser.productId || productId;
+
+ 
+  // Report selected user - Buyer and Seller
+  const handleReport = () => {
+  if (!selectedUserId) {
+    alert("Please select a user first.");
+    return;
+  }
+
+  if (!currentUserRole || !["buyer", "seller"].includes(currentUserRole)) {
+    alert("Invalid user role. Please log in again.");
+    return;
+  }
+
+  const reportedUserRole =
+    currentUserRole === "buyer" ? "seller" : "buyer";
+
+  navigate(
+    `/report?reportedUserId=${encodeURIComponent(selectedUserId)}&reportedUserName=${encodeURIComponent(
+      selectedUser.name || ""
+    )}&reporterRole=${currentUserRole}&reportedUserRole=${reportedUserRole}`
+  );
+};
+
   const [messages, setMessages] = useState([]);
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [isTyping, setIsTyping] = useState(false);
@@ -143,6 +177,8 @@ useEffect(() => {
 // If chat is currently open, mark incoming message as read
 const conversationId =
   selectedUser.id || selectedUser.conversationId;
+  console.log("READ CONVERSATION ID:", conversationId);
+  console.log("READ USER ID:", selectedUserId);
 
 if (conversationId) {
   markConversationAsRead(conversationId, token);
@@ -157,9 +193,11 @@ const newMessage = {
   fileUrl: data.fileUrl,
   fileName: data.fileName,
   isRead: data.isRead || false,
+  createdAt: data.createdAt,
   time: new Date(data.createdAt || Date.now()).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
+    
   }),
 };
 
@@ -283,6 +321,7 @@ if (!socket.connected) {
           fileUrl: msg.fileUrl,
           fileName: msg.fileName,
           isRead: msg.isRead,
+          createdAt: msg.createdAt,
           time: new Date(msg.createdAt).toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
@@ -357,6 +396,7 @@ if (!socket.connected) {
           fileUrl: savedMessage.fileUrl,
           fileName: savedMessage.fileName,
           isRead: savedMessage.isRead,
+          createdAt: savedMessage.createdAt,
           time: new Date(savedMessage.createdAt).toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
@@ -416,12 +456,31 @@ if (!socket.connected) {
     }
   };
 
-  return (
-    <div className="flex h-screen w-full flex-col overflow-hidden bg-white">
-      <Nav />
+ return (
+  <div className="flex h-screen w-full overflow-hidden bg-white">
 
-      <div className="flex min-h-0  flex-1  w-full overflow-hidden">
-        {(currentUserRole === "seller" || currentUserRole === "buyer") && (
+    {/* MAIN SELLER SIDEBAR - SELLER ONLY */}
+    {currentUserRole === "seller" && (
+      <Sidebar
+        unreadCount={Object.values(unreadCounts).reduce(
+          (total, count) => total + Number(count || 0),
+          0
+        )}
+      />
+    )}
+
+    
+          {/* CHAT MAIN CONTENT */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+
+        {/* BUYER NAVIGATION BAR ONLY */}
+        {currentUserRole === "buyer" && <Nav />}
+
+        <div className="flex min-h-0 flex-1 w-full overflow-hidden">
+
+        {/* CHAT CONVERSATION LIST */}
+        {(currentUserRole === "seller" ||
+          currentUserRole === "buyer") && (
           <ChatSidebar
             selectedUser={selectedUser}
             setSelectedUser={setSelectedUser}
@@ -431,10 +490,22 @@ if (!socket.connected) {
           />
         )}
 
+        {/* CHAT WINDOW */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <ChatHeader user={selectedUser} isOnline={onlineUsers.includes(selectedUserId)} />
 
-          <MessageList messages={messages} isTyping={isTyping} typingUser={selectedUser.name} onDeleteMessage={deleteMessage} />
+          <ChatHeader
+            user={selectedUser}
+            isOnline={onlineUsers.includes(selectedUserId)}
+            onReport={handleReport}
+            showReport={true}
+          />
+
+          <MessageList
+            messages={messages}
+            isTyping={isTyping}
+            typingUser={selectedUser.name}
+            onDeleteMessage={deleteMessage}
+          />
 
           <MessageInput
             sendMessage={sendMessage}
@@ -451,10 +522,12 @@ if (!socket.connected) {
               });
             }}
           />
+
         </div>
       </div>
     </div>
-  );
+  </div>
+);
 }
 
 export default ChatPage;

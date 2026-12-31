@@ -30,7 +30,7 @@ const Sidebar = () => {
           <img 
             src="/favicon.png" 
             alt="FarmNet" 
-            className="w-24 h-24 object-contain mb-1" 
+            className="items-start px-7 h-20 w-auto object-contain transition-transform duration-200 hover:scale-105 [filter:brightness(1.35)_saturate(1.15)_contrast(1.08)]" 
           />
           <h2 className="text-[#86EFAC] text-xl font-bold tracking-wide">Admin Panel</h2>
           <p className="text-[10px] text-gray-400 tracking-widest text-center mt-1">TECHNOLOGICAL<br/>STEWARDSHIP</p>

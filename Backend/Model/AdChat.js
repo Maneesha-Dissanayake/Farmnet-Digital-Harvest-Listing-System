@@ -1,0 +1,33 @@
+const mongoose = require('mongoose');
+
+const adChatSchema = new mongoose.Schema(
+  {
+    ad_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Advertiesetment',
+      required: true,
+      index: true,
+    },
+    seller_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
+    buyer_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
+    chatDate: {
+      type: String,
+      required: true,
+    },
+  },
+  { timestamps: true }
+);
+
+// Count one chat initiation per buyer per ad each day
+adChatSchema.index({ ad_id: 1, buyer_id: 1, chatDate: 1 }, { unique: true });
+
+module.exports = mongoose.model('AdChat', adChatSchema);

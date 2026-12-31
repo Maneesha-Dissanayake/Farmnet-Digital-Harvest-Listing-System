@@ -367,6 +367,9 @@ const getMessages = async (req, res) => {
 };
 
 // Mark messages as read
+
+
+
 const markMessagesAsRead = async (req, res) => {
   try {
     const { conversationId } = req.params;
@@ -388,7 +391,6 @@ const markMessagesAsRead = async (req, res) => {
       });
     }
 
-    // Check whether current user belongs to conversation
     if (
       !conversation.participants.some(
         (id) => String(id) === currentUserId
@@ -396,43 +398,64 @@ const markMessagesAsRead = async (req, res) => {
     ) {
       return res.status(403).json({
         success: false,
-        message: "You are not allowed to access this conversation",
+        message: "Not allowed",
       });
     }
 
-    // Mark only messages received by current user as read
+    const otherUserId = conversation.participants.find(
+      (id) => String(id) !== currentUserId
+    );
+
+    const allConversations = await Conversation.find({
+      participants: {
+        $all: [currentUserId, String(otherUserId)],
+        $size: 2,
+      },
+    }).select("_id");
+
+    const conversationIds = allConversations.map(
+      (conv) => conv._id
+    );
+
     const unreadMessages = await Message.find({
-      conversationId,
+      conversationId: { $in: conversationIds },
       receiverId: currentUserId,
-      isRead: false,
-    }).select("senderId");
+      isRead: { $ne: true },
+    }).select("senderId conversationId");
 
     const result = await Message.updateMany(
       {
-        conversationId,
+        conversationId: { $in: conversationIds },
         receiverId: currentUserId,
-        isRead: false,
+        isRead: { $ne: true },
       },
       {
         $set: { isRead: true },
       }
     );
 
-    // Notify message sender through Socket.IO
     const io = req.app.get("io");
 
     if (io && result.modifiedCount > 0) {
-      const senders = [
-        ...new Set(unreadMessages.map((msg) => String(msg.senderId))),
+      const senderIds = [
+        ...new Set(
+          unreadMessages.map((msg) => String(msg.senderId))
+        ),
       ];
 
-      senders.forEach((senderId) => {
+      senderIds.forEach((senderId) => {
         io.to(senderId).emit("messagesSeen", {
           conversationId: String(conversationId),
           readerId: currentUserId,
         });
       });
     }
+
+    console.log("MARK AS READ:", {
+      currentUserId,
+      conversationIds,
+      modifiedCount: result.modifiedCount,
+    });
 
     return res.status(200).json({
       success: true,
@@ -449,6 +472,8 @@ const markMessagesAsRead = async (req, res) => {
     });
   }
 };
+
+
 
   // Delete Message - For Me / For Everyone
   const deleteMessage = async (req, res) => {
@@ -516,6 +541,18 @@ const markMessagesAsRead = async (req, res) => {
         return res.status(403).json({
           success: false,
           message: "Only sender can delete for everyone",
+        });
+      }
+
+      // Allow Delete for Everyone only within 6 hours
+      const SIX_HOURS = 6 * 60 * 60 * 1000;
+
+      const messageAge = Date.now() - new Date(message.createdAt).getTime();
+
+      if (messageAge > SIX_HOURS) {
+        return res.status(403).json({
+          success: false,
+          message: "You can only delete messages for everyone within 6 hours",
         });
       }
 
@@ -784,9 +821,27 @@ const getUserConversations = async (req, res) => {
           "username fullName profileImage role"
         );
 
+        const userConversationIds = conversations
+          .filter((conv) =>
+            conv.participants.some(
+              (id) => String(id) === currentUserId
+            ) &&
+            conv.participants.some(
+              (id) => String(id) === String(otherUserId)
+            )
+          )
+          .map((conv) => conv._id);
+
+        const unreadCount = await Message.countDocuments({
+          conversationId: { $in: userConversationIds },
+          receiverId: currentUserId,
+          isRead: { $ne: true },
+          deletedFor: { $ne: currentUserId },
+        });
         return {
           conversationId: conversation._id,
           userId: otherUserId,
+          unreadCount,
 
           name:
           otherUser?.role === "seller"

@@ -1,14 +1,30 @@
 import React from "react";
 
-function ChatHeader({ user, isOnline }) {
+function ChatHeader({ user, isOnline,onReport,showReport }) {
   return (
     <header className="flex h-[60px] shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4">
       <div className="flex items-center gap-2">
-        <img
-          src={user.image || "/default-profile.png"}
-          alt={user.name}
-          className="h-12 w-12 rounded-full object-cover"
-        />
+        <div className="relative h-12 w-12 shrink-0">
+
+          <img
+            src={user.image}
+            alt={user.name}
+            onError={(e) => {
+              e.currentTarget.style.display = "none";
+              e.currentTarget.nextElementSibling.style.display = "flex";
+            }}
+            className="h-12 w-12 rounded-full object-cover"
+            style={{ display: user.image ? "block" : "none" }}
+          />
+
+          <div
+            className="h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-lg font-bold text-emerald-700"
+            style={{ display: user.image ? "none" : "flex" }}
+          >
+            {(user.name || "U").trim().charAt(0).toUpperCase()}
+          </div>
+
+        </div>
 
         <div>
           <h3 className="text-[14px] font-semibold leading-tight text-gray-900">
@@ -25,13 +41,18 @@ function ChatHeader({ user, isOnline }) {
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-md bg-emerald-950 text-sm">
-          🌿
+      {showReport && (
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onReport}
+            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+            title="Report User"
+          >
+            <span>⚑</span>
+            Report
+          </button>
         </div>
-
-        <div className="h-8 w-16 rounded-md border border-gray-100 bg-white"></div>
-      </div>
+      )}
     </header>
   );
 }

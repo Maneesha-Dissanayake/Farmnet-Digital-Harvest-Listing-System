@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import farmNetLogo from '../../../Assets/logo/favicon.png';
 import { NavLink, useNavigate } from 'react-router-dom'; //check current page active
 import Swal from 'sweetalert2';
 import { 
@@ -12,13 +13,13 @@ import {
   FiMenu,
   FiX,
   FiFlag,
-  FiChevronRight
+  FiChevronRight,
+  FiBarChart2
 } from 'react-icons/fi';
 
-// 1. Import your transparent FarmNet Logo image
-import farmNetLogo from '../../../Assets/logo/favicon.png';
 
-function Sidebar() {
+
+function Sidebar({unreadCount = 0}) {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
 
@@ -42,9 +43,9 @@ function Sidebar() {
     },
     { 
       name: 'Chat', 
-      path: '/seller-chat?user=seller001', 
+      path: '/chat',
       icon: <FiMessageSquare className="text-lg" />, 
-      badge: 4 // Unread chat counter
+      badge: unreadCount // Unread chat counter
     },
     { 
       name: 'Post New Advertisement', 
@@ -60,6 +61,11 @@ function Sidebar() {
       name: 'About Us', 
       path: '/dashboard/about', 
       icon: <FiInfo className="text-lg" /> 
+    },
+    {
+      name: 'Analytics',
+      path: '/seller-analytics',
+      icon: <FiBarChart2 className="text-lg" />,
     },
   ];
 
@@ -85,7 +91,6 @@ function Sidebar() {
 
   return (
     <> {/* React Fragment to avoid unnecessary div */}
-      {/* 1. Mobile Hamburger / Close Floating Toggle Button */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -105,21 +110,23 @@ function Sidebar() {
 
       {/* 3. Main Responsive Sidebar Drawer (Width updated to w-72) */}
       <aside
-        className={`fixed md:static inset-y-0 left-0 z-40 w-72 min-h-screen bg-[#2D3133] border-r border-white/10 flex flex-col justify-between p-5 select-none shadow-2xl transition-transform duration-300 ease-in-out shrink-0 ${
+        className={`fixed md:sticky md:top-0 inset-y-0 left-0 z-40 w-72 h-screen overflow-y-auto bg-[#2D3133] border-r border-white/10 flex flex-col justify-between p-5 select-none shadow-2xl transition-transform duration-300 ease-in-out shrink-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
         {/* Top Header & Main Navigation */}
         <div>
           {/* Logo & Technological Stewardship Header */}
-          <div className="flex flex-col items-start px-2 pb-6 mb-6 border-b border-white/10">
-            <NavLink to="/dashboard" onClick={handleNavClick} className="inline-block">
-              <img 
-                src={farmNetLogo} 
-                alt="FarmNet Logo" 
-                className="h-16 md:h-18 w-auto object-contain transition-transform hover:scale-105 [filter:drop-shadow(0_1px_2px_rgba(255,255,255,0.4))]"
+          <div className="flex flex-col items-start px-4 pb-6 mb-6 border-b border-white/10">
+            <NavLink to="/dashboard" 
+              onClick={handleNavClick} 
+              className="inline-block">
+              <img
+                src={farmNetLogo}
+                alt="FarmNet Logo"
+                className="items-start px-7 h-20 w-auto object-contain transition-transform duration-200 hover:scale-105 [filter:brightness(1.35)_saturate(1.15)_contrast(1.08)]"          
               />
-            </NavLink>
+          </NavLink>
             <span className="text-[9.5px] font-extrabold tracking-widest text-[#E0E3E5] uppercase mt-2.5 text-left opacity-90">
               TECHNOLOGICAL STEWARDSHIP
             </span>
@@ -150,7 +157,7 @@ function Sidebar() {
                     </div>
 
                     {/* Badge for Chat */}
-                    {item.badge && (
+                    {item.badge > 0 && (
                       <span
                         className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                           isActive

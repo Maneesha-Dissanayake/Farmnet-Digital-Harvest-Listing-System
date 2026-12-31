@@ -8,8 +8,10 @@ const {
   getAllUsers,
   getUserById,
   updateUserStatus,
+  getAllAds,
   getPendingAds,
   moderateAd,
+  deleteAd,
   getCategories,
   addCategory,
   updateCategory,
@@ -58,8 +60,10 @@ router.put('/user-status/:id', protect, authorizeRoles('admin'), async (req, res
 });
 
 // Advertisement Moderation Routes
+router.get('/ads', getAllAds);
 router.get('/ads/pending', getPendingAds);
 router.put('/ads/:id/:action', moderateAd);
+router.delete('/ads/:id', deleteAd);
 
 // Category Management Routes (Admin only - used by CategorySetup.jsx)
 router.get('/categories', getCategories);
