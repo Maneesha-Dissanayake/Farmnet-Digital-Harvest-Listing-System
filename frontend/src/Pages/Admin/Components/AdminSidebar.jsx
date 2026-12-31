@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Users, ShieldAlert, MessageSquare, LineChart, Settings2, Settings, LogOut, Plus } from 'lucide-react';
+import { LayoutDashboard, Users, BadgeCheck, ShieldAlert, MessageSquare, LineChart, Settings2, Settings, LogOut, Plus } from 'lucide-react';
 
 const Sidebar = () => {
   const location = useLocation();
@@ -47,12 +47,20 @@ const Sidebar = () => {
           </Link>
 
           <Link 
-            to="/admin/users" 
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive('/admin/users') ? 'text-white bg-gray-700/50' : 'hover:text-white hover:bg-gray-700/30'}`}
-          >
-            <Users size={20} />
-            <span className="font-medium text-sm">User Management</span>
-          </Link>
+          to="/admin/users" 
+          className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive('/admin/users') ? 'text-white bg-gray-700/50' : 'hover:text-white hover:bg-gray-700/30'}`}
+        >
+          <Users size={20} />
+          <span className="font-medium text-sm">User Management</span>
+        </Link>
+
+        <Link 
+          to="/admin/verifications" 
+          className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive('/admin/verifications') ? 'text-white bg-gray-700/50' : 'hover:text-white hover:bg-gray-700/30'}`}
+        >
+          <BadgeCheck size={20} />
+          <span className="font-medium text-sm">Seller Verifications</span>
+        </Link>
 
           <Link 
             to="/admin/ads" 

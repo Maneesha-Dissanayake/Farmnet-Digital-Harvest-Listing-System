@@ -21,7 +21,7 @@ import ReportPage from './Pages/ReportPage';
 import ReportDetail from './Pages/ReportDetail';
 import EditSellerProfile from './Pages/Seller/EditSellerProfile';
 
-//Admin Management modules
+// Admin Management modules
 import AdminDashboard from './Pages/Admin/AdminDashboard';
 import UserManagement from './Pages/Admin/UserManagement';
 import AdModeration from './Pages/Admin/AdModeration';
@@ -31,6 +31,7 @@ import CategorySetup from './Pages/Admin/CategorySetup';
 import Settings from './Pages/Admin/Settings';
 import ReportSummary from './Pages/Admin/ReportSummary';
 import AdminUserDetails from './Pages/Admin/AdminUserDetails';
+import SellerVerifications from './Pages/Admin/SellerVerifications';
 
 // Prevent logged-in sellers/admins from visiting guest/buyer routes
 function GuestOrBuyerRoute() {
@@ -51,7 +52,7 @@ function GuestOrBuyerRoute() {
 
   return <Outlet />;
 }
- 
+
 function App() {
   const navigate = useNavigate();
 
@@ -66,7 +67,6 @@ function App() {
           <Route path="/products" element={<Marketplace />} />
           <Route path="/market" element={<Marketplace />} />
         </Route>
-
 
         {/* Auth Modals */}
         <Route
@@ -90,12 +90,12 @@ function App() {
           }
         />
 
-        {/*Authenticated Routes */}
+        {/* Authenticated Routes */}
         <Route element={<ProtectedRoute />}>
           <Route path="/chat" element={<ChatPage />} />
         </Route>
-        
-        {/* Protected Routes */}
+
+        {/* Protected Seller Routes */}
         <Route element={<ProtectedRoute allowedRoles={['seller']} />}>
           <Route path="/post-advertisement" element={<PostAdvertesetment />} />
           <Route path="/edit-advertisement/:id" element={<EditAdvertisement />} />
@@ -107,6 +107,7 @@ function App() {
           <Route path="/seller/edit-profile" element={<EditSellerProfile />} />
         </Route>
 
+        {/* Shared Authenticated Routes */}
         <Route element={<ProtectedRoute allowedRoles={['buyer', 'seller', 'admin']} />}>
           <Route path="/seller-profile/:id" element={<PublicProfile />} />
           <Route path="/listings/:id" element={<ProductDetails />} />
@@ -127,6 +128,7 @@ function App() {
           <Route path="/admin/settings" element={<Settings />} />
           <Route path="/admin/reports" element={<ReportSummary />} />
           <Route path="/admin/users/:id" element={<AdminUserDetails />} />
+          <Route path="/admin/verifications" element={<SellerVerifications />} />
         </Route>
       </Routes>
     </div>
