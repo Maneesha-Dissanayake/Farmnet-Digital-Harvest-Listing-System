@@ -14,6 +14,7 @@ const adminRoutes = require("./Routes/adminRoutes");
 const reviewRoutes = require('./Routes/reviewRoutes');
 const sellerRoutes = require("./Routes/sellerRoutes");
 const subscriberRoutes = require('./Routes/subscriberRoutes');
+const verificationRoutes = require('./Routes/verificationRoutes');
 
 const Conversation = require("./Model/Conversation");
 
@@ -163,6 +164,7 @@ app.use("/api/reviews", reviewRoutes);
 app.use("/api/sellers", sellerRoutes);
 app.use('/api/subscribers', subscriberRoutes);
 app.use('/api/reports', ReportRoutes);
+app.use('/api/verification-requests', verificationRoutes);
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({ status: "ok", message: "FarmNet API is live" });
@@ -188,4 +190,3 @@ connectDB().then(() => {
 });
 
 module.exports = app;
-

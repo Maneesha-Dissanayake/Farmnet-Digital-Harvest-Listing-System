@@ -59,14 +59,16 @@ router.get('/:id', async (req, res) => {
     res.json({
       _id: seller._id,
       name: seller.fullName || seller.name || seller.username || 'FarmNet Seller',
-      badge: seller.badge || 'VERIFIED SELLER',
+      badge: seller.isVerified === true
+  ? 'VERIFIED SELLER'
+  : 'SELLER',
       rating: avgRating,
       reviewCount,
       joinedDate,
       location:
       seller.farmAddress || seller.location || seller.district || 'Sri Lanka',
       avatar: seller.profileImage || seller.avatar || '',
-      isVerified: seller.isVerified ?? true,
+      isVerified: seller.isVerified === true,
       certified: seller.certified ?? false,
       about: seller.about || seller.bio || 'No bio added yet.',
       reviews,
