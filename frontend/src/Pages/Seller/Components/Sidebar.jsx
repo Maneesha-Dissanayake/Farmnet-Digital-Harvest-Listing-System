@@ -138,6 +138,7 @@ function Sidebar({unreadCount = 0}) {
               <NavLink
                 key={item.name}
                 to={item.path}
+                end
                 onClick={handleNavClick}
                 className={({ isActive }) =>
                   `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
@@ -242,7 +243,7 @@ function Sidebar({unreadCount = 0}) {
                   <span className={isActive ? 'text-white' : 'text-[#E0E3E5]'}>
                     <FiUser className="text-lg" />
                   </span>
-                  <span className="text-[13.5px]">My Profile</span>
+                  <span className="text-[13.5px]">Edit My Profile</span>
                 </>
               )}
             </NavLink>

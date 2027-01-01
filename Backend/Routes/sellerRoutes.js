@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
 const User = require('../Model/userModel');
 const Review = require('../Model/Review');
@@ -6,28 +7,46 @@ const Review = require('../Model/Review');
 // GET /api/sellers/:id — Public seller profile + reviews
 router.get('/:id', async (req, res) => {
   try {
-    const seller = await User.findById(req.params.id).select('-password');
-    if (!seller) {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid seller ID' });
+    }
+
+    const seller = await User.findById(id).select('-password');
+    if (
+      !seller ||
+      seller.isActive === false ||
+      (seller.role || '').toLowerCase() !== 'seller'
+    ) {
       return res.status(404).json({ message: 'Seller not found' });
     }
 
-    // Fetch reviews for this seller (newest first)
-    const rawReviews = await Review.find({ sellerId: req.params.id })
+    // Fetch only visible reviews for this seller (excludes blocked buyers)
+    const rawReviews = await Review.find({
+      sellerId: id,
+      'hiddenByUsers.0': { $exists: false },
+    })
       .sort({ createdAt: -1 })
-      .populate('userId', 'username fullName name');
+      .populate('userId', 'username fullName name isActive');
 
-    const reviewCount = rawReviews.length;
+    // Defense-in-depth: also skip any buyer marked inactive prior to cascade tracking
+    const visibleReviews = rawReviews.filter((r) => r.userId?.isActive !== false);
+
+    const reviewCount = visibleReviews.length;
     const avgRating =
       reviewCount > 0
         ? Number(
             (
-              rawReviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) /
-              reviewCount
+              visibleReviews.reduce(
+                (sum, r) => sum + (Number(r.rating) || 0),
+                0
+              ) / reviewCount
             ).toFixed(1)
           )
         : 0;
 
-    const reviews = rawReviews.map((r) => {
+    const reviews = visibleReviews.map((r) => {
       const ratingNum = Number(r.rating) || 5;
       const clampedRating = Math.min(5, Math.max(1, ratingNum));
       return {
@@ -59,14 +78,12 @@ router.get('/:id', async (req, res) => {
     res.json({
       _id: seller._id,
       name: seller.fullName || seller.name || seller.username || 'FarmNet Seller',
-      badge: seller.isVerified === true
-  ? 'VERIFIED SELLER'
-  : 'SELLER',
+      badge: seller.isVerified === true ? 'VERIFIED SELLER' : 'SELLER',
       rating: avgRating,
       reviewCount,
       joinedDate,
       location:
-      seller.farmAddress || seller.location || seller.district || 'Sri Lanka',
+        seller.farmAddress || seller.location || seller.district || 'Sri Lanka',
       avatar: seller.profileImage || seller.avatar || '',
       isVerified: seller.isVerified === true,
       certified: seller.certified ?? false,

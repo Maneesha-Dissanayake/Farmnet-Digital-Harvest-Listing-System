@@ -55,7 +55,7 @@ exports.registerUser = async (req, res) => {
     if (!targetEmail || !targetPassword) {
       return res.status(400).json({ message: 'Please provide email and password' });
     }
-    
+
     // Upload profile image to Cloudinary if provided
     let uploadedImageUrl = '';
     if (profileImage && profileImage.startsWith('data:image')) {
@@ -68,7 +68,7 @@ exports.registerUser = async (req, res) => {
       uploadedImageUrl = uploadResponse.secure_url;
     }
 
-    // Check if user already exists
+    // Check if user already exists (also prevents re-registering blocked emails)
     const userExists = await User.findOne({ email: targetEmail });
     if (userExists) {
       return res.status(400).json({ message: 'User already exists with this email' });
@@ -139,8 +139,9 @@ exports.loginUser = async (req, res) => {
 
     // Check if user is blocked
     if (user.isActive === false) {
-      return res.status(403).json({ 
-        message: 'Your account has been blocked by the Administrator. Please contact support.' 
+      return res.status(403).json({
+        code: 'ACCOUNT_BLOCKED',
+        message: 'Your account has been blocked by the Administrator. Please contact support.',
       });
     }
 
@@ -175,10 +176,13 @@ exports.loginUser = async (req, res) => {
 exports.getMe = async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select('-password');
-    
+
     // Check if user is blocked
     if (user && user.isActive === false) {
-        return res.status(403).json({ message: 'Your account has been blocked.' });
+      return res.status(403).json({
+        code: 'ACCOUNT_BLOCKED',
+        message: 'Your account has been blocked.',
+      });
     }
 
     res.status(200).json({
@@ -216,7 +220,15 @@ exports.changePassword = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
 
-    // Reuse the model's matchPassword method 
+    if (user.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_BLOCKED',
+        message: 'Your account has been blocked.',
+      });
+    }
+
+    // Reuse the model's matchPassword method
     const isMatch = await user.matchPassword(currentPassword);
     if (!isMatch) {
       return res.status(401).json({
@@ -252,7 +264,11 @@ exports.updateUserProfile = async (req, res) => {
 
     // Check if user is blocked
     if (user.isActive === false) {
-      return res.status(403).json({ message: 'Your account has been blocked.' });
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_BLOCKED',
+        message: 'Your account has been blocked.',
+      });
     }
 
     // Upload new profile image to Cloudinary if provided as a base64 string

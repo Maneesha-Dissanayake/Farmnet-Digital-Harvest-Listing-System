@@ -5,7 +5,12 @@ const Category = require('../Model/Category');
 const Report = require('../Model/Report');
 const VerificationRequest = require('../Model/VerificationRequest');
 const Review = require('../Model/Review');
+const { sendAccountStatusEmail } = require('../utils/Mailer');
 const { deleteFromCloudinary } = require('../utils/cloudinary');
+const {
+  cascadeHideUserActivity,
+  cascadeRestoreUserActivity
+} = require('../utils/userBlockCascade');
 
 const APPROVED_STATUSES = ['approved', 'Approved', 'active', 'Active'];
 const PENDING_STATUSES = ['pending', 'Pending', '', null];
@@ -63,7 +68,10 @@ const getDashboardStats = async (req, res) => {
       User.countDocuments({ role: { $regex: /^buyer$/i } }),
       Advertisement.countDocuments({ status: { $in: PENDING_STATUSES } }),
       Advertisement.countDocuments({ status: { $in: APPROVED_STATUSES } }),
-      Advertisement.countDocuments({ status: { $in: HIDDEN_STATUSES } }),
+      Advertisement.countDocuments({
+        status: { $in: HIDDEN_STATUSES },
+        hiddenByBlock: { $ne: true }
+      }),
       Advertisement.countDocuments({ status: { $in: REJECTED_STATUSES } })
     ]);
 
@@ -215,12 +223,12 @@ const getUserById = async (req, res) => {
     userObj.isActive = userObj.isActive !== false;
     userObj.status = userObj.isActive ? 'Active' : 'Blocked';
 
-    // Fetch user's advertisements (plus verification request & rating summary for sellers)
+    // Fetch user's advertisements (plus verification request & active rating summary for sellers)
     const [userAds, latestVerificationRequest, sellerReviews] = await Promise.all([
       Advertisement.find({ seller_id: id })
         .sort({ updatedAt: -1, createdAt: -1 })
         .select(
-          'title category variety pricePerUnit price quantity unit district status moderationReason images createdAt updatedAt'
+          'title category variety pricePerUnit price quantity unit district status moderationReason hiddenByBlock previousStatus images createdAt updatedAt'
         ),
       isSeller
         ? VerificationRequest.findOne({ sellerId: id })
@@ -229,7 +237,9 @@ const getUserById = async (req, res) => {
             .lean()
         : Promise.resolve(null),
       isSeller
-        ? Review.find({ sellerId: id }).select('rating').lean()
+        ? Review.find({ sellerId: id, 'hiddenByUsers.0': { $exists: false } })
+            .select('rating')
+            .lean()
         : Promise.resolve([])
     ]);
 
@@ -306,46 +316,54 @@ const updateUserStatus = async (req, res) => {
     const noteText = sanitizeNote(req.body?.adminNote ?? req.body?.reason);
     let updateData = {};
     let message = '';
+    let user;
 
     if (normalizedAction === 'block') {
-      updateData = { isActive: false };
+      const summary = await cascadeHideUserActivity(id, adminId, noteText);
+      console.log('BLOCK CASCADE:', id, summary);
+      user = await User.findById(id).select('-password');
       message = 'User blocked successfully';
     } else if (normalizedAction === 'unblock') {
-      updateData = { isActive: true };
+      const summary = await cascadeRestoreUserActivity(id);
+      console.log('UNBLOCK CASCADE:', id, summary);
+      user = await User.findById(id).select('-password');
       message = 'User unblocked successfully';
-    } else if (normalizedAction === 'verify') {
-      if (isSeller) {
-        if (targetUser.isActive === false) {
+    } else {
+      if (normalizedAction === 'verify') {
+        if (isSeller) {
+          if (targetUser.isActive === false) {
+            return res.status(400).json({
+              message:
+                'Cannot verify an inactive or blocked seller account. Unblock the seller first.'
+            });
+          }
+          updateData = { isVerified: true };
+          message = 'Seller verified successfully';
+        } else {
+          updateData = { isActive: true };
+          message = 'User activated successfully';
+        }
+      } else if (normalizedAction === 'unverify' || normalizedAction === 'revoke') {
+        if (!isSeller) {
           return res.status(400).json({
-            message: 'Cannot verify an inactive or blocked seller account. Unblock the seller first.'
+            message: 'Verification actions can only be applied to seller accounts'
           });
         }
-        updateData = { isVerified: true };
-        message = 'Seller verified successfully';
+        updateData = { isVerified: false };
+        message = 'Seller verification revoked successfully';
+      } else if (normalizedAction === 'delete') {
+        await User.findByIdAndDelete(id);
+        return res.status(200).json({ message: 'User deleted successfully' });
       } else {
-        updateData = { isActive: true };
-        message = 'User activated successfully';
+        return res.status(400).json({ message: `Unsupported action: ${action}` });
       }
-    } else if (normalizedAction === 'unverify' || normalizedAction === 'revoke') {
-      if (!isSeller) {
-        return res.status(400).json({
-          message: 'Verification actions can only be applied to seller accounts'
-        });
-      }
-      updateData = { isVerified: false };
-      message = 'Seller verification revoked successfully';
-    } else if (normalizedAction === 'delete') {
-      await User.findByIdAndDelete(id);
-      return res.status(200).json({ message: 'User deleted successfully' });
-    } else {
-      return res.status(400).json({ message: `Unsupported action: ${action}` });
-    }
 
-    const user = await User.findByIdAndUpdate(
-      id,
-      { $set: updateData },
-      { new: true }
-    ).select('-password');
+      user = await User.findByIdAndUpdate(
+        id,
+        { $set: updateData },
+        { new: true }
+      ).select('-password');
+    }
 
     // Keep VerificationRequest audit collection in sync without overwriting older history
     if (isSeller && normalizedAction === 'verify') {
@@ -418,7 +436,13 @@ const updateUserStatus = async (req, res) => {
       safeUser.isVerified = false;
       safeUser.verificationStatus = null;
     }
-
+    if (normalizedAction === 'block' || normalizedAction === 'unblock') {
+      sendAccountStatusEmail({
+        to: safeUser.email,
+        name: safeUser.fullName || safeUser.username || 'User',
+        action: normalizedAction,
+      });
+    }
     res.status(200).json({ message, user: safeUser });
   } catch (error) {
     res.status(500).json({ message: 'Error updating user', error: error.message });
@@ -447,7 +471,7 @@ const getAllAds = async (req, res) => {
     const ads = await Advertisement.find(queryFilter)
       .populate(
         'seller_id',
-        'fullName username email contactNumber phone farmAddress district profileImage avatar isVerified createdAt'
+        'fullName username email contactNumber phone farmAddress district profileImage avatar isVerified isActive createdAt'
       )
       .sort({ updatedAt: -1, createdAt: -1 });
 
@@ -488,7 +512,7 @@ const getPendingAds = async (req, res) => {
     const ads = await Advertisement.find({ status: { $in: PENDING_STATUSES } })
       .populate(
         'seller_id',
-        'fullName username email contactNumber phone farmAddress district profileImage avatar isVerified createdAt'
+        'fullName username email contactNumber phone farmAddress district profileImage avatar isVerified isActive createdAt'
       )
       .sort({ updatedAt: -1, createdAt: -1 });
 
@@ -529,6 +553,24 @@ const moderateAd = async (req, res) => {
       return res.status(400).json({ message: 'Invalid advertisement ID' });
     }
 
+    const existingAd = await Advertisement.findById(id).populate(
+      'seller_id',
+      'isActive'
+    );
+    if (!existingAd) {
+      return res.status(404).json({ message: 'Advertisement not found' });
+    }
+
+    if (
+      existingAd.hiddenByBlock === true ||
+      existingAd.seller_id?.isActive === false
+    ) {
+      return res.status(400).json({
+        message:
+          'Cannot moderate an advertisement while the seller account is blocked. Unblock the seller first.'
+      });
+    }
+
     const normalizedAction = (action || '').trim().toLowerCase();
     const rawReason = req.body?.moderationReason ?? req.body?.reason;
     const reasonText = typeof rawReason === 'string' ? rawReason.trim() : '';
@@ -556,10 +598,6 @@ const moderateAd = async (req, res) => {
       new: true,
       runValidators: true
     });
-
-    if (!ad) {
-      return res.status(404).json({ message: 'Advertisement not found' });
-    }
 
     res.status(200).json({ message, ad });
   } catch (error) {
@@ -687,7 +725,10 @@ const getCategories = async (req, res) => {
 
     const categoriesWithCount = await Promise.all(
       categories.map(async (cat) => {
-        const count = await Advertisement.countDocuments({ category: cat.name });
+        const count = await Advertisement.countDocuments({
+          category: cat.name,
+          hiddenByBlock: { $ne: true }
+        });
         return {
           _id: cat._id,
           name: cat.name,
@@ -852,8 +893,12 @@ const handleReportAction = async (req, res) => {
       if ((targetUser.role || '').toLowerCase() === 'admin') {
         return res.status(403).json({ message: 'Cannot block an administrator account!' });
       }
-      targetUser.isActive = false;
-      await targetUser.save();
+      const summary = await cascadeHideUserActivity(
+        targetUser._id,
+        getAdminId(req),
+        sanitizeNote(req.body?.adminNote ?? report.reason)
+      );
+      console.log('REPORT BLOCK CASCADE:', targetUser._id, summary);
       report.adminAction = 'User Blocked';
     } else if (actionType === 'REMOVE_AD' && report.itemType === 'Advertisement') {
       if (!report.reportedItem || !mongoose.Types.ObjectId.isValid(report.reportedItem)) {
@@ -862,9 +907,15 @@ const handleReportAction = async (req, res) => {
             'This report has no valid advertisement ID attached. Use Mark Reviewed or Resolve instead.'
         });
       }
+      // Clear block-hide metadata so unblocking the seller won't resurrect a rejected ad
       const removedAd = await Advertisement.findByIdAndUpdate(
         report.reportedItem,
-        { status: 'rejected' },
+        {
+          status: 'rejected',
+          hiddenByBlock: false,
+          previousStatus: null,
+          previousModerationReason: ''
+        },
         { new: true }
       );
       if (!removedAd) {
@@ -929,7 +980,7 @@ const updateAdminPassword = async (req, res) => {
   }
 };
 
-// 10. Platform Summary Report Data (excludes admins to match dashboard & analytics)
+// 10. Platform Summary Report Data (excludes admins & block-hidden ads to match dashboard & analytics)
 const getPlatformSummaryReport = async (req, res) => {
   try {
     const startOfMonth = new Date();
@@ -951,14 +1002,20 @@ const getPlatformSummaryReport = async (req, res) => {
       User.countDocuments({ role: { $regex: /^buyer$/i } }),
       Advertisement.countDocuments({ status: { $in: APPROVED_STATUSES } }),
       Advertisement.countDocuments({ status: { $in: PENDING_STATUSES } }),
-      Advertisement.countDocuments({ status: { $in: HIDDEN_STATUSES } }),
+      Advertisement.countDocuments({
+        status: { $in: HIDDEN_STATUSES },
+        hiddenByBlock: { $ne: true }
+      }),
       Advertisement.countDocuments({ status: { $in: REJECTED_STATUSES } }),
       Category.countDocuments(),
       User.countDocuments({
         role: { $not: /^admin$/i },
         createdAt: { $gte: startOfMonth }
       }),
-      Advertisement.countDocuments({ createdAt: { $gte: startOfMonth } })
+      Advertisement.countDocuments({
+        createdAt: { $gte: startOfMonth },
+        hiddenByBlock: { $ne: true }
+      })
     ]);
 
     const totalUsers = totalSellers + totalBuyers;
@@ -998,7 +1055,7 @@ const getAnalytics = async (req, res) => {
       User.find({ role: { $not: /^admin$/i } })
         .select('role isActive isVerified fullName username email createdAt')
         .lean(),
-      Advertisement.find()
+      Advertisement.find({ hiddenByBlock: { $ne: true } })
         .select('category variety status district pricePerUnit price isOrganic createdAt')
         .lean(),
       Category.find().sort({ name: 1 }).lean(),
@@ -1007,7 +1064,9 @@ const getAnalytics = async (req, res) => {
         .sort({ createdAt: -1 })
         .select('sellerId status reviewedAt createdAt')
         .lean(),
-      Review.find().select('sellerId rating createdAt').lean()
+      Review.find({ 'hiddenByUsers.0': { $exists: false } })
+        .select('sellerId rating createdAt')
+        .lean()
     ]);
 
     const norm = (str) => (typeof str === 'string' ? str.trim().toLowerCase() : '');
@@ -1256,7 +1315,7 @@ const getAnalytics = async (req, res) => {
       });
     }
 
-// 4. Reports & Moderation Breakdown (auto-groups EVERY report source dynamically)
+    // 4. Reports & Moderation Breakdown (auto-groups EVERY report source dynamically)
     const REPORT_SOURCE_ALIASES = {
       user: 'user',
       users: 'user',
@@ -1383,7 +1442,7 @@ const getAnalytics = async (req, res) => {
     const adReports = reportSourceMap.get('advertisement')?.count || 0;
     const chatReports = reportSourceMap.get('chat')?.count || 0;
 
-    // 5. Seller Ratings & Reviews Summary
+    // 5. Seller Ratings & Reviews Summary (excludes blocked sellers & blocked buyers)
     const sellerById = new Map(sellers.map((s) => [String(s._id), s]));
     const ratingBuckets = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
     const sellerRatingMap = new Map();
@@ -1394,30 +1453,31 @@ const getAnalytics = async (req, res) => {
       const value = Number(rev.rating);
       if (!Number.isFinite(value) || value < 1 || value > 5) continue;
 
+      const sKey = rev.sellerId ? String(rev.sellerId) : '';
+      const seller = sKey ? sellerById.get(sKey) : null;
+      if (!seller || seller.isActive === false) continue;
+
       totalReviews += 1;
       ratingSum += value;
       const starKey = Math.min(5, Math.max(1, Math.round(value)));
       ratingBuckets[starKey] += 1;
 
-      const sKey = rev.sellerId ? String(rev.sellerId) : '';
-      const seller = sKey ? sellerById.get(sKey) : null;
-      if (seller) {
-        const entry = sellerRatingMap.get(sKey) || {
-          _id: seller._id,
-          name: seller.fullName || seller.username || seller.email || 'Unknown Seller',
-          isVerified: seller.isVerified === true,
-          isActive: seller.isActive !== false,
-          sum: 0,
-          count: 0
-        };
-        entry.sum += value;
-        entry.count += 1;
-        sellerRatingMap.set(sKey, entry);
-      }
+      const entry = sellerRatingMap.get(sKey) || {
+        _id: seller._id,
+        name: seller.fullName || seller.username || seller.email || 'Unknown Seller',
+        isVerified: seller.isVerified === true,
+        isActive: seller.isActive !== false,
+        sum: 0,
+        count: 0
+      };
+      entry.sum += value;
+      entry.count += 1;
+      sellerRatingMap.set(sKey, entry);
     }
 
     const avgRating = totalReviews > 0 ? Number((ratingSum / totalReviews).toFixed(1)) : 0;
     const topRatedSellers = Array.from(sellerRatingMap.values())
+      .filter((s) => s.isActive !== false)
       .map((s) => ({
         _id: s._id,
         name: s.name,

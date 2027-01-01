@@ -66,7 +66,7 @@ return () => {
   );
 
   return (
-    <aside className="w-[240px] shrink-0 border-r border-gray-200 bg-white">
+    <aside className="flex h-full w-full shrink-0 flex-col border-r border-gray-200 bg-white md:w-[240px]">
       <div className="flex h-[60px] items-center gap-2 border-b border-gray-200 px-4">
         <span className="text-sm text-gray-500">⌕</span>
 

@@ -26,6 +26,12 @@ const reviewSchema = new mongoose.Schema({
   badge: {
     type: String,
     default: 'Verified Purchase'
+  },
+  // Tracks blocked seller/buyer ObjectIds for dual-block-safe soft hiding
+  hiddenByUsers: {
+    type: [mongoose.Schema.Types.ObjectId],
+    ref: 'User',
+    default: []
   }
 }, {
   timestamps: true // Automatically adds createdAt and updatedAt fields

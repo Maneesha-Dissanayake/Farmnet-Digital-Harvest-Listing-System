@@ -79,6 +79,18 @@ const advertisementSchema = new mongoose.Schema(
       trim: true,
       default: '', // Optional reason set when an admin hides or rejects a listing
     },
+    hiddenByBlock: {
+      type: Boolean,
+      default: false, // True only when hidden due to seller account block
+    },
+    previousStatus: {
+      type: String,
+      default: null, // Stores original status (incl. legacy values) for safe restore
+    },
+    previousModerationReason: {
+      type: String,
+      default: '', // Stores original moderation reason before block cascade
+    },
   },
   { timestamps: true }
 );
