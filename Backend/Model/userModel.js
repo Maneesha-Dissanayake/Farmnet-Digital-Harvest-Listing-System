@@ -20,13 +20,6 @@ const userSchema = new mongoose.Schema(
         'Please enter a valid email address',
       ],
     },
-    socialLinks: {
-      facebook: { type: String, default: '' },
-      instagram: { type: String, default: '' },
-      whatsapp: { type: String, default: '' },
-      youtube: { type: String, default: '' },
-      website: { type: String, default: '' },
-   },
     password: {
       type: String,
       required: [true, 'Password is required'],
@@ -72,6 +65,13 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    resetPasswordToken: {
+       type: String 
+    },
+    resetPasswordExpire: {
+       type: Date
+    },
+  },
     blockedAt: {
       type: Date,
       default: null,

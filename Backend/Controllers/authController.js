@@ -1,6 +1,8 @@
 const User = require('../Model/userModel');
 const jwt = require('jsonwebtoken');
 const cloudinary = require('cloudinary').v2;
+const crypto = require('crypto');
+const nodemailer = require('nodemailer');
 
 // Cloudinary Configuration
 cloudinary.config({
@@ -299,15 +301,7 @@ exports.updateUserProfile = async (req, res) => {
     if (req.body.farmAddress !== undefined) user.farmAddress = req.body.farmAddress.trim();
     if (req.body.contactNumber !== undefined) user.contactNumber = req.body.contactNumber.trim();
     if (req.body.about !== undefined) user.about = req.body.about.trim();
-    if (req.body.socialLinks !== undefined) {
-      user.socialLinks = {
-        facebook: (req.body.socialLinks.facebook || '').trim(),
-        instagram: (req.body.socialLinks.instagram || '').trim(),
-        whatsapp: (req.body.socialLinks.whatsapp || '').trim(),
-        youtube: (req.body.socialLinks.youtube || '').trim(),
-        website: (req.body.socialLinks.website || '').trim(),
-      };
-    }
+
 
     const updatedUser = await user.save();
 
@@ -323,7 +317,6 @@ exports.updateUserProfile = async (req, res) => {
         about: updatedUser.about,
         profileImage: updatedUser.profileImage || '',
         displayName: updatedUser.fullName || updatedUser.username || updatedUser.email,
-        socialLinks: updatedUser.socialLinks,
       },
     });
   } catch (error) {
@@ -331,5 +324,86 @@ exports.updateUserProfile = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Username or Email already exists' });
     }
     res.status(500).json({ success: false, message: error.message });
+  }
+};
+//fogot password and reset password
+exports.forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({ success: false, message: 'Please provide your email address.' });
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase().trim() });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'No account found with that email.' });
+    }
+
+    const resetToken = crypto.randomBytes(20).toString('hex');
+    user.resetPasswordToken = crypto.createHash('sha256').update(resetToken).digest('hex');
+    user.resetPasswordExpire = Date.now() + 15 * 60 * 1000;
+    await user.save({ validateBeforeSave: false });
+
+    const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/reset-password/${resetToken}`;
+
+    const transporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+    });
+
+    await transporter.sendMail({
+      from: `"FarmNet" <${process.env.EMAIL_USER}>`,
+      to: user.email,
+      subject: 'Password Reset Request - FarmNet',
+      html: `
+        <div style="font-family: sans-serif; line-height: 1.5; color: #333;">
+          <h2>Reset Your Password</h2>
+          <p>You requested a password reset for your FarmNet account.</p>
+          <p>Click the button below to set a new password. This link expires in <strong>15 minutes</strong>.</p>
+          <a href="${resetUrl}" style="display:inline-block;padding:10px 20px;background:#006948;color:#fff;text-decoration:none;border-radius:6px;margin:12px 0;">
+            Reset Password
+          </a>
+          <p>If you did not request this, you can safely ignore this email.</p>
+        </div>
+      `,
+    });
+
+    res.status(200).json({ success: true, message: 'Password reset link sent to your email!' });
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    res.status(500).json({ success: false, message: 'Email could not be sent. Please try again later.' });
+  }
+};
+
+exports.resetPassword = async (req, res) => {
+  try {
+    const { password } = req.body;
+    if (!password || password.length < 6) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
+    }
+
+    const resetPasswordToken = crypto.createHash('sha256').update(req.params.token).digest('hex');
+
+    const user = await User.findOne({
+      resetPasswordToken,
+      resetPasswordExpire: { $gt: Date.now() },
+    });
+
+    if (!user) {
+      return res.status(400).json({ success: false, message: 'Invalid or expired reset link.' });
+    }
+
+    user.password = password;
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpire = undefined;
+    await user.save();
+
+    res.status(200).json({ success: true, message: 'Password reset successful! You can now log in.' });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    res.status(500).json({ success: false, message: 'Failed to reset password.' });
   }
 };
