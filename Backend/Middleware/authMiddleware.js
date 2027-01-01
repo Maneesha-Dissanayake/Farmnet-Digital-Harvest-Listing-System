@@ -12,7 +12,8 @@ exports.optionalAuth = async (req, res, next) => {
     try {
       token = req.headers.authorization.split(' ')[1];
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      req.user = await User.findById(decoded.id).select('-password');
+      const user = await User.findById(decoded.id).select('-password');
+      req.user = user && user.isActive !== false ? user : { role: 'guest' };
     } catch (error) {
       // Invalid token, treat as anonymous guest
       req.user = { role: 'guest' };
@@ -44,9 +45,10 @@ exports.protect = async (req, res, next) => {
         });
       }
 
-      if (!user.isActive) {
+      if (user.isActive === false) {
         return res.status(403).json({
-          message: 'Your account is inactive'
+          code: 'ACCOUNT_BLOCKED',
+          message: 'Your account has been blocked by the Administrator. Please contact support.'
         });
       }
 

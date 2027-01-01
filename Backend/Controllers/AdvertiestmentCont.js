@@ -5,7 +5,6 @@ const mongoose = require('mongoose');
 const AdView = require('../Model/AdView');
 const AdChat = require('../Model/AdChat');
 
-
 // 1. Create new Advertisement
 const createAdvertisement = async (req, res) => {
   try {
@@ -82,6 +81,7 @@ const getAllAdvertisements = async (req, res) => {
   try {
     const listings = await Advertiesetment.find({
       status: { $in: ['approved', 'Approved', 'active', 'Active'] },
+      hiddenByBlock: { $ne: true },
     }).sort({ createdAt: -1 });
 
     return res.status(200).json({ success: true, listings });
@@ -125,12 +125,25 @@ const getAdvertisementById = async (req, res) => {
   try {
     const { id } = req.params;
 
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid advertisement ID',
+      });
+    }
+
     const advertisement = await Advertiesetment.findById(id).populate(
       'seller_id',
-      'fullName phone avatar experience title rating district'
+      'fullName phone avatar experience title rating district isActive'
     );
 
-    if (!advertisement) {
+    const isAdmin = (req.user?.role || '').toLowerCase() === 'admin';
+    if (
+      !advertisement ||
+      (!isAdmin &&
+        (advertisement.hiddenByBlock === true ||
+          advertisement.seller_id?.isActive === false))
+    ) {
       return res.status(404).json({
         success: false,
         message: 'Harvest advertisement not found',
@@ -159,6 +172,13 @@ const updateAdvertisement = async (req, res) => {
 
     if (!existingAd) {
       return res.status(404).json({ success: false, message: 'Advertisement not found' });
+    }
+
+    if (existingAd.hiddenByBlock === true) {
+      return res.status(403).json({
+        success: false,
+        message: 'Cannot edit an advertisement hidden due to an account block.',
+      });
     }
 
     // Ownership guard (runs when auth middleware attaches req.user)
@@ -326,8 +346,8 @@ const recordAdView = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid advertisement ID' });
     }
 
-    const ad = await Advertiesetment.findById(id).select('seller_id');
-    if (!ad?.seller_id) {
+    const ad = await Advertiesetment.findById(id).select('seller_id hiddenByBlock');
+    if (!ad?.seller_id || ad.hiddenByBlock === true) {
       return res.status(404).json({ success: false, message: 'Advertisement not found' });
     }
 
@@ -363,8 +383,8 @@ const recordAdChat = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid advertisement ID' });
     }
 
-    const ad = await Advertiesetment.findById(id).select('seller_id');
-    if (!ad?.seller_id) {
+    const ad = await Advertiesetment.findById(id).select('seller_id hiddenByBlock');
+    if (!ad?.seller_id || ad.hiddenByBlock === true) {
       return res.status(404).json({ success: false, message: 'Advertisement not found' });
     }
 
@@ -407,11 +427,12 @@ const getSellerAnalytics = async (req, res) => {
     }
     const startDate = dates[0];
 
-    // Fetch only active/approved listings for this seller
-    const activeStatuses = ['approved', 'Approved', 'active', 'Active',];
+    // Fetch only active/approved listings for this seller (excluding block-hidden ads)
+    const activeStatuses = ['approved', 'Approved', 'active', 'Active'];
     const sellerAds = await Advertiesetment.find({
       seller_id: sellerObjectId,
       status: { $in: activeStatuses },
+      hiddenByBlock: { $ne: true },
     })
       .select('_id title')
       .sort({ createdAt: -1 });
@@ -426,14 +447,23 @@ const getSellerAnalytics = async (req, res) => {
       viewsPerAdAgg,
       chatsPerAdAgg,
     ] = await Promise.all([
-      AdView.countDocuments({ seller_id: sellerObjectId, ad_id: { $in: activeAdIds } }),
-      AdChat.countDocuments({ seller_id: sellerObjectId, ad_id: { $in: activeAdIds } }),
+      AdView.countDocuments({
+        seller_id: sellerObjectId,
+        ad_id: { $in: activeAdIds },
+        'hiddenByUsers.0': { $exists: false },
+      }),
+      AdChat.countDocuments({
+        seller_id: sellerObjectId,
+        ad_id: { $in: activeAdIds },
+        'hiddenByUsers.0': { $exists: false },
+      }),
       AdView.aggregate([
         {
           $match: {
             seller_id: sellerObjectId,
             ad_id: { $in: activeAdIds },
             viewDate: { $gte: startDate },
+            'hiddenByUsers.0': { $exists: false },
           },
         },
         { $group: { _id: '$viewDate', count: { $sum: 1 } } },
@@ -444,16 +474,29 @@ const getSellerAnalytics = async (req, res) => {
             seller_id: sellerObjectId,
             ad_id: { $in: activeAdIds },
             chatDate: { $gte: startDate },
+            'hiddenByUsers.0': { $exists: false },
           },
         },
         { $group: { _id: '$chatDate', count: { $sum: 1 } } },
       ]),
       AdView.aggregate([
-        { $match: { seller_id: sellerObjectId, ad_id: { $in: activeAdIds } } },
+        {
+          $match: {
+            seller_id: sellerObjectId,
+            ad_id: { $in: activeAdIds },
+            'hiddenByUsers.0': { $exists: false },
+          },
+        },
         { $group: { _id: '$ad_id', count: { $sum: 1 } } },
       ]),
       AdChat.aggregate([
-        { $match: { seller_id: sellerObjectId, ad_id: { $in: activeAdIds } } },
+        {
+          $match: {
+            seller_id: sellerObjectId,
+            ad_id: { $in: activeAdIds },
+            'hiddenByUsers.0': { $exists: false },
+          },
+        },
         { $group: { _id: '$ad_id', count: { $sum: 1 } } },
       ]),
     ]);

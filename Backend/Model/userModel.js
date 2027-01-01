@@ -69,10 +69,19 @@ const userSchema = new mongoose.Schema(
       default: true,
     },
     isVerified: {
-  type: Boolean,
-  default: false,
+      type: Boolean,
+      default: false,
+    },
+    blockedAt: {
+      type: Date,
+      default: null,
+    },
+    blockedReason: {
+      type: String,
+      default: '',
+      trim: true,
+    },
 },
-  },
   {
     timestamps: true,
   }

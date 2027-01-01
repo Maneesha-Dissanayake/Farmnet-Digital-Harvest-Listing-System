@@ -5,7 +5,7 @@ const adminAuth = async (req, res, next) => {
   try {
     // Get token from the request header
     const authHeader = req.header('Authorization');
-    
+
     // Check if token exists
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       return res.status(401).json({ message: 'Access denied. No token provided.' });
@@ -18,7 +18,7 @@ const adminAuth = async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     // Find the user in database
-    const user = await User.findById(decoded.id);
+    const user = await User.findById(decoded.id).select('-password');
 
     if (!user) {
       return res.status(404).json({ message: 'User not found.' });
@@ -29,12 +29,19 @@ const adminAuth = async (req, res, next) => {
       return res.status(403).json({ message: 'Access denied. Admin only.' });
     }
 
+    // Defense-in-depth: reject disabled administrator accounts
+    if (user.isActive === false) {
+      return res.status(403).json({
+        code: 'ACCOUNT_BLOCKED',
+        message: 'Your administrator account is inactive.',
+      });
+    }
+
     // Attach user data to request
     req.user = user;
-    
+
     // Move to the next function
     next();
-    
   } catch (error) {
     res.status(401).json({ message: 'Invalid or expired token.' });
   }

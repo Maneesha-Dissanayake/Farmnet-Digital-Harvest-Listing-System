@@ -23,6 +23,12 @@ const adChatSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    // Tracks blocked seller/buyer ObjectIds for dual-block-safe soft hiding
+    hiddenByUsers: {
+      type: [mongoose.Schema.Types.ObjectId],
+      ref: 'User',
+      default: [],
+    },
   },
   { timestamps: true }
 );
