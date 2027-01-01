@@ -20,6 +20,7 @@ import EditAdvertisement from './Pages/Seller/EditAdvertisement';
 import ReportPage from './Pages/ReportPage';
 import ReportDetail from './Pages/ReportDetail';
 import EditSellerProfile from './Pages/Seller/EditSellerProfile';
+import PrivacyPolicy from './Pages/PrivacyPolicy';
 import SellerAnalytics from './Pages/Seller/SellerAnalytics';
 
 // Admin Management modules
@@ -66,6 +67,7 @@ function App() {
           <Route path="/about" element={<About />} />
           <Route path="/products" element={<Marketplace />} />
           <Route path="/market" element={<Marketplace />} />
+          <Route path="/privacy" element={<PrivacyPolicy />} />
         </Route>
 
         {/* Auth Modals */}

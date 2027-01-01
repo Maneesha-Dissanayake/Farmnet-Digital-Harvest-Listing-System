@@ -230,6 +230,8 @@ function PublicProfile({ showNav = true }) {
     navigate('/report', { state: targetState });
   };
 
+  const isVerifiedSeller = Boolean(seller?.isVerified || verificationStatus === 'approved');
+
   return (
     <div className={isSellerView ? 'flex min-h-screen bg-slate-50 font-sans text-slate-900 w-full' : 'min-h-screen bg-slate-50 font-sans text-slate-900 relative'}>
       {isSellerView && <Sidebar />}
@@ -263,19 +265,46 @@ function PublicProfile({ showNav = true }) {
                     </div>
                   )}
                 </div>
-                <h1 className="text-xl font-bold text-slate-900 flex items-center gap-1.5">
+                <h1 className="text-xl font-bold text-slate-900">
                   {seller?.name}
-                  {(seller?.isVerified || verificationStatus === 'approved') && (
-                    <span className="text-emerald-600 text-sm" title="Verified Seller">
-                      ✔
-                    </span>
-                  )}
                 </h1>
-                <p className="text-xs tracking-wider font-semibold text-slate-500 uppercase mt-1">
-                  {isSellerView
-                    ? (seller?.isVerified || verificationStatus === 'approved' ? 'VERIFIED SELLER' : 'SELLER')
-                    : (seller?.badge || 'PREMIUM ORGANIC SELLER')}
-                </p>
+                {isVerifiedSeller ? (
+                  <div className="mt-1.5 inline-flex items-center gap-1.5">
+                    <span className="text-xs tracking-wider font-semibold text-emerald-700 uppercase">
+                      VERIFIED SELLER
+                    </span>
+                    <svg
+                      className="w-6 h-6 shrink-0"
+                      viewBox="0 0 64 64"
+                      fill="none"
+                      xmlns="http://www.w3.org/2000/svg"
+                      aria-label="Verified Seller Badge"
+                    >
+                      <path d="M22 40L14 58L21 55L25 62L32 45H22Z" fill="#255B99" />
+                      <path d="M42 40L50 58L43 55L39 62L32 45H42Z" fill="#255B99" />
+                      <circle cx="32" cy="27" r="22" fill="#1F9D55" />
+                      <circle cx="32" cy="27" r="18.5" fill="#255B99" />
+                      <circle cx="32" cy="27" r="16" fill="#FFFFFF" />
+                      <polygon points="19.5,24.5 20.4,26.4 22.5,26.7 21,28.1 21.3,30.2 19.5,29.2 17.7,30.2 18,28.1 16.5,26.7 18.6,26.4" fill="#255B99" />
+                      <polygon points="44.5,24.5 45.4,26.4 47.5,26.7 46,28.1 46.3,30.2 44.5,29.2 42.7,30.2 43,28.1 41.5,26.7 43.6,26.4" fill="#255B99" />
+                      <polygon
+                        points="32,12.5 34.4,15.2 37.9,14.5 38.4,18 41.8,19.3 40.5,22.7 42.7,25.5 39.8,27.8 40,31.4 36.5,32 35.1,35.3 32,33.7 28.9,35.3 27.5,32 24,31.4 24.2,27.8 21.3,25.5 23.5,22.7 22.2,19.3 25.6,18 26.1,14.5 29.6,15.2"
+                        fill="#255B99"
+                      />
+                      <path
+                        d="M27.5 24.2L30.5 27.3L37 20.8"
+                        stroke="#FFFFFF"
+                        strokeWidth="2.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </div>
+                ) : (
+                  <p className="text-xs tracking-wider font-semibold text-slate-500 uppercase mt-1">
+                    {isSellerView ? 'SELLER' : (seller?.badge || 'PREMIUM ORGANIC SELLER')}
+                  </p>
+                )}
               </div>
 
               <hr className="border-slate-100" />
@@ -311,13 +340,9 @@ function PublicProfile({ showNav = true }) {
               )}
 
               {/* Seller Verification Request Action */}
-              {isSellerView && (
+              {isSellerView && !isVerifiedSeller && (
                 <div className="space-y-2 pt-3 border-t border-slate-100">
-                  {seller?.isVerified || verificationStatus === 'approved' ? (
-                    <div className="w-full text-center bg-emerald-50 border border-emerald-200 text-emerald-800 py-2.5 px-3 rounded-xl text-xs font-semibold">
-                      ✔ Verified Seller
-                    </div>
-                  ) : verificationStatus === 'pending' ? (
+                  {verificationStatus === 'pending' ? (
                     <div className="w-full text-center bg-amber-50 border border-amber-200 text-amber-800 py-2.5 px-3 rounded-xl text-xs font-semibold">
                       Verification Pending Admin Review
                     </div>
@@ -330,8 +355,6 @@ function PublicProfile({ showNav = true }) {
                     >
                       {requestingVerification
                         ? 'Sending Request...'
-                        : verificationStatus === 'rejected'
-                        ? 'Request Again to Become a Verified Seller'
                         : 'Request to Become a Verified Seller'}
                     </button>
                   )}

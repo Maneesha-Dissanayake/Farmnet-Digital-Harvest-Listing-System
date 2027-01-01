@@ -33,10 +33,7 @@ function Hero() {
             <Link to="/products" className="bg-emerald-700 hover:bg-emerald-600 text-white px-6 py-3 rounded-xl font-semibold transition shadow-md"> 
               Browse Fresh Harvests → 
             </Link> 
-            <Link to="/contact" className="border border-slate-300 hover:border-slate-400 text-slate-700 px-6 py-3 rounded-xl font-semibold transition"> 
-              Contact Buyers 
-            </Link> 
-          </div> 
+          </div>
         </div> 
  
         {/* Right Image Slideshow Banner */} 

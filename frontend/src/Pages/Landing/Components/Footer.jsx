@@ -12,15 +12,23 @@ function Footer() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10">
           {/* Column 1: Brand & Contact */}
           <div className="lg:col-span-2 space-y-4">
-            <Link to="/" className="inline-flex items-center gap-2.5 group">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-700 text-white font-bold text-lg shadow-sm group-hover:bg-emerald-600 transition">
-                F
+            <span className="inline-flex items-center text-[22px] font-medium tracking-tight leading-none text-[#173a2c] group-hover:opacity-90 transition">
+                <span>Farm</span>
+                <svg
+                  className="h-[18px] w-[17px] translate-y-[0.5px] -mr-[1px]"
+                  viewBox="2 2 19 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-label="N"
+                >
+                  <path d="M4 20V4L17 20V4" />
+                  <path d="M8 4L19.5 19" />
+                </svg>
+                <span>et</span>
               </span>
-              <span className="text-xl font-bold text-slate-900 tracking-tight">
-                Farm<span className="text-emerald-700">Net</span>
-              </span>
-            </Link>
-
             <p className="text-sm text-slate-600 max-w-sm leading-relaxed">
               Digital Harvest Listing System empowering Sri Lankan farmers and
               buyers with direct trade, verified seller profiles, real-time chat,
