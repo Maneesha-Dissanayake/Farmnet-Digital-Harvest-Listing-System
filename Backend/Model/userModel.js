@@ -71,7 +71,6 @@ const userSchema = new mongoose.Schema(
     resetPasswordExpire: {
        type: Date
     },
-  },
     blockedAt: {
       type: Date,
       default: null,
