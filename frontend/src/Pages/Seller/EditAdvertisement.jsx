@@ -433,6 +433,7 @@ const EditAdvertisement = () => {
                   <input
                     type="text"
                     name="title"
+                    disabled
                     value={formik.values.title}
                     onChange={formik.handleChange}
                     onBlur={formik.handleBlur}
@@ -454,10 +455,10 @@ const EditAdvertisement = () => {
                   </label>
                   <select
                     name="category"
+                    disabled
                     value={formik.values.category}
                     onChange={handleCategoryChange}
                     onBlur={formik.handleBlur}
-                    disabled={categoriesLoading || !hasCategoryOptions}
                     className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 transition ${
                       categoriesLoading || !hasCategoryOptions
                         ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
@@ -514,11 +515,7 @@ const EditAdvertisement = () => {
                     value={formik.values.variety}
                     onChange={formik.handleChange}
                     onBlur={formik.handleBlur}
-                    disabled={
-                      categoriesLoading ||
-                      !formik.values.category ||
-                      !hasVarietyOptions
-                    }
+                    disabled
                     className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 transition ${
                       categoriesLoading ||
                       !formik.values.category ||
@@ -561,6 +558,7 @@ const EditAdvertisement = () => {
                   </label>
                   <select
                     name="district"
+                    disabled
                     value={formik.values.district}
                     onChange={formik.handleChange}
                     onBlur={formik.handleBlur}

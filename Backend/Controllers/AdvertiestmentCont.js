@@ -1,7 +1,9 @@
-
 const Advertiesetment = require('../Model/Advertiesetment');
 const { deleteFromCloudinary } = require('../utils/cloudinary');
 const Category = require('../Model/Category');
+const mongoose = require('mongoose');
+const AdView = require('../Model/AdView');
+const AdChat = require('../Model/AdChat');
 
 
 // 1. Create new Advertisement
@@ -232,6 +234,7 @@ const updateAdvertisement = async (req, res) => {
         acceptsBids: acceptsBids === 'true' || acceptsBids === true,
         images: finalImages,
         status: 'pending', // Re-routes to Admin Review queue
+        moderationReason: '', // Clear previous hide/reject reason on resubmission
       },
       { new: true, runValidators: true }
     );
@@ -308,6 +311,200 @@ const getPublicCategories = async (req, res) => {
   }
 };
 
+// Record a buyer view
+const recordAdView = async (req, res) => {
+  try {
+    const role = req.user?.role?.toLowerCase();
+    const buyerId = req.user?.id || req.user?._id;
+
+    if (role !== 'buyer' || !buyerId) {
+      return res.status(200).json({ success: true, counted: false });
+    }
+
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid advertisement ID' });
+    }
+
+    const ad = await Advertiesetment.findById(id).select('seller_id');
+    if (!ad?.seller_id) {
+      return res.status(404).json({ success: false, message: 'Advertisement not found' });
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+
+    await AdView.updateOne(
+      { ad_id: ad._id, buyer_id: buyerId, viewDate: today },
+      { $setOnInsert: { seller_id: ad.seller_id } },
+      { upsert: true }
+    );
+
+    return res.status(200).json({ success: true, counted: true });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(200).json({ success: true, counted: false });
+    }
+    return res.status(500).json({ success: false, message: 'Failed to record view' });
+  }
+};
+
+// Record a buyer chat click
+const recordAdChat = async (req, res) => {
+  try {
+    const role = req.user?.role?.toLowerCase();
+    const buyerId = req.user?.id || req.user?._id;
+
+    if (role !== 'buyer' || !buyerId) {
+      return res.status(200).json({ success: true, counted: false });
+    }
+
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid advertisement ID' });
+    }
+
+    const ad = await Advertiesetment.findById(id).select('seller_id');
+    if (!ad?.seller_id) {
+      return res.status(404).json({ success: false, message: 'Advertisement not found' });
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+
+    await AdChat.updateOne(
+      { ad_id: ad._id, buyer_id: buyerId, chatDate: today },
+      { $setOnInsert: { seller_id: ad.seller_id } },
+      { upsert: true }
+    );
+
+    return res.status(200).json({ success: true, counted: true });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(200).json({ success: true, counted: false });
+    }
+    return res.status(500).json({ success: false, message: 'Failed to record chat' });
+  }
+};
+
+// Return aggregated views and chats for the logged-in seller
+const getSellerAnalytics = async (req, res) => {
+  try {
+    const role = req.user?.role?.toLowerCase();
+    const sellerId = req.user?.id || req.user?._id;
+
+    if (role !== 'seller' || !sellerId) {
+      return res.status(403).json({ success: false, message: 'Access restricted to sellers' });
+    }
+
+    const sellerObjectId = new mongoose.Types.ObjectId(sellerId);
+    const range = req.query.range === '30d' ? '30d' : '7d';
+    const totalDays = range === '30d' ? 28 : 7;
+
+    const dates = [];
+    for (let i = totalDays - 1; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      dates.push(d.toISOString().split('T')[0]);
+    }
+    const startDate = dates[0];
+
+    // Fetch only active/approved listings for this seller
+    const activeStatuses = ['approved', 'Approved', 'active', 'Active',];
+    const sellerAds = await Advertiesetment.find({
+      seller_id: sellerObjectId,
+      status: { $in: activeStatuses },
+    })
+      .select('_id title')
+      .sort({ createdAt: -1 });
+
+    const activeAdIds = sellerAds.map((ad) => ad._id);
+
+    const [
+      totalViews,
+      totalChats,
+      dailyViewsAgg,
+      dailyChatsAgg,
+      viewsPerAdAgg,
+      chatsPerAdAgg,
+    ] = await Promise.all([
+      AdView.countDocuments({ seller_id: sellerObjectId, ad_id: { $in: activeAdIds } }),
+      AdChat.countDocuments({ seller_id: sellerObjectId, ad_id: { $in: activeAdIds } }),
+      AdView.aggregate([
+        {
+          $match: {
+            seller_id: sellerObjectId,
+            ad_id: { $in: activeAdIds },
+            viewDate: { $gte: startDate },
+          },
+        },
+        { $group: { _id: '$viewDate', count: { $sum: 1 } } },
+      ]),
+      AdChat.aggregate([
+        {
+          $match: {
+            seller_id: sellerObjectId,
+            ad_id: { $in: activeAdIds },
+            chatDate: { $gte: startDate },
+          },
+        },
+        { $group: { _id: '$chatDate', count: { $sum: 1 } } },
+      ]),
+      AdView.aggregate([
+        { $match: { seller_id: sellerObjectId, ad_id: { $in: activeAdIds } } },
+        { $group: { _id: '$ad_id', count: { $sum: 1 } } },
+      ]),
+      AdChat.aggregate([
+        { $match: { seller_id: sellerObjectId, ad_id: { $in: activeAdIds } } },
+        { $group: { _id: '$ad_id', count: { $sum: 1 } } },
+      ]),
+    ]);
+
+    const dailyViewsMap = new Map(dailyViewsAgg.map((item) => [item._id, item.count]));
+    const dailyChatsMap = new Map(dailyChatsAgg.map((item) => [item._id, item.count]));
+
+    let dailyTrend = [];
+    if (range === '7d') {
+      dailyTrend = dates.map((date) => ({
+        label: new Date(`${date}T00:00:00`).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        }),
+        views: dailyViewsMap.get(date) || 0,
+        chats: dailyChatsMap.get(date) || 0,
+      }));
+    } else {
+      for (let w = 0; w < 4; w++) {
+        const weekDates = dates.slice(w * 7, (w + 1) * 7);
+        const views = weekDates.reduce((sum, date) => sum + (dailyViewsMap.get(date) || 0), 0);
+        const chats = weekDates.reduce((sum, date) => sum + (dailyChatsMap.get(date) || 0), 0);
+        dailyTrend.push({ label: `Week ${w + 1}`, views, chats });
+      }
+    }
+
+    const viewsByAd = new Map(viewsPerAdAgg.map((item) => [item._id.toString(), item.count]));
+    const chatsByAd = new Map(chatsPerAdAgg.map((item) => [item._id.toString(), item.count]));
+
+    const adPerformance = sellerAds.map((ad) => ({
+      adId: ad._id.toString(),
+      title: ad.title,
+      views: viewsByAd.get(ad._id.toString()) || 0,
+      chats: chatsByAd.get(ad._id.toString()) || 0,
+    }));
+
+    return res.status(200).json({
+      success: true,
+      analytics: {
+        totalViews,
+        totalChats,
+        dailyTrend,
+        adPerformance,
+      },
+    });
+  } catch (error) {
+    console.error('Error loading seller analytics:', error);
+    return res.status(500).json({ success: false, message: 'Failed to load analytics' });
+  }
+};
+
 module.exports = {
   createAdvertisement,
   getAllAdvertisements,
@@ -316,4 +513,7 @@ module.exports = {
   updateAdvertisement,
   deleteAdvertisement,
   getPublicCategories,
+  recordAdView,
+  recordAdChat,
+  getSellerAnalytics,
 };

@@ -4,12 +4,14 @@ import axios from 'axios';
 import Swal from 'sweetalert2';
 import { FiEdit2, FiTrash2, FiSearch} from 'react-icons/fi';
 import Sidebar from './Components/Sidebar';
+import { io } from "socket.io-client";
 
 function Dashboard() {
   const navigate = useNavigate();
   const [myListings, setMyListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState(''); //serach bar
+  const [unreadCount, setUnreadCount] = useState(0);
 
   // Fetch only this seller's advertisements
   useEffect(() => {
@@ -38,6 +40,63 @@ function Dashboard() {
     };
 
     fetchMyListings();
+  }, []);
+
+  // Fetch and update unread chat messages
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
+    const sellerId = currentUser.id || currentUser._id;
+
+    if (!token || !sellerId) return;
+
+    const fetchUnreadCount = async () => {
+      try {
+        const response = await axios.get(
+          `http://localhost:5000/api/chat/conversations/${sellerId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        if (response.data.success) {
+          const totalUnread = response.data.data.reduce(
+            (total, conversation) =>
+              total + Number(conversation.unreadCount || 0),
+            0
+          );
+
+          setUnreadCount(totalUnread);
+        }
+      } catch (error) {
+        console.error("Failed to load unread messages:", error);
+      }
+    };
+
+    // Initial unread count
+    fetchUnreadCount();
+
+    // Real-time message notification
+    const chatSocket = io("http://localhost:5000", {
+      autoConnect: false,
+      auth: { token },
+    });
+
+    const handleReceiveMessage = (data) => {
+      if (String(data.receiverId) === String(sellerId)) {
+        fetchUnreadCount();
+      }
+    };
+
+    chatSocket.on("receiveMessage", handleReceiveMessage);
+    chatSocket.connect();
+
+    return () => {
+      chatSocket.off("receiveMessage", handleReceiveMessage);
+      chatSocket.disconnect();
+    };
   }, []);
 
   // Delete advertisement
@@ -93,7 +152,7 @@ function Dashboard() {
 
   return (
     <div className="flex min-h-screen bg-gray-50/50 font-sans w-full">
-      <Sidebar />
+      <Sidebar unreadCount={unreadCount} />
 
       <main className="flex-1 flex flex-col w-full overflow-hidden">
         <div className="flex-1 p-6 md:p-8 lg:p-10 overflow-y-auto">
@@ -117,39 +176,6 @@ function Dashboard() {
               />
             </div>
           </div>
-
-          {/* Statistics Cards */}{/*}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-            <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-5">
-              <div className="w-12 h-12 rounded-full bg-emerald-50 flex items-center justify-center shrink-0">
-                <FiList className="text-emerald-600 text-xl" />
-              </div>
-              <div>
-                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wide">Total Listings</p>
-                <h2 className="text-2xl font-black text-gray-900">{myListings.length}</h2>
-              </div>
-            </div>
-
-            <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-5">
-              <div className="w-12 h-12 rounded-full bg-orange-50 flex items-center justify-center shrink-0">
-                <FiMessageSquare className="text-orange-500 text-xl" />
-              </div>
-              <div>
-                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wide">Chats</p>
-                <h2 className="text-2xl font-black text-gray-900">Active</h2>
-              </div>
-            </div>
-
-            <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-5">
-              <div className="w-12 h-12 rounded-full bg-emerald-50 flex items-center justify-center shrink-0">
-                <FiStar className="text-emerald-600 text-xl" />
-              </div>
-              <div>
-                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wide">Rating</p>
-                <h2 className="text-2xl font-black text-gray-900">4.9 / 5.0</h2>
-              </div>
-            </div>
-          </div>*/}
 
           {/* Listings Table */}
           <div className="bg-white border border-gray-100 rounded-2xl shadow-sm w-full overflow-hidden flex flex-col">

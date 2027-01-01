@@ -11,10 +11,15 @@ function MessageList({ messages,isTyping,typingUser,onDeleteMessage }) {
   return (
     <div
         onClick={() => setActiveMenu(null)}
-        className="min-h-0 flex-1 overflow-y-auto bg-white px-5 py-4"
+        className="min-h-0 flex-1 overflow-y-auto bg-[#F0FDF4] px-5 py-4"
       >
       {messages.map((message) => {
         const isMe = message.sender === "me";
+        const SIX_HOURS = 6 * 60 * 60 * 1000;
+
+        const canDeleteForEveryone =
+          message.createdAt &&
+          Date.now() - new Date(message.createdAt).getTime() <= SIX_HOURS;
 
         return (
           <div
@@ -27,7 +32,7 @@ function MessageList({ messages,isTyping,typingUser,onDeleteMessage }) {
             <div
               className={`relative max-w-[72%] rounded-xl px-3 py-2 pr-9 text-[14px] leading-relaxed ${
                 isMe
-                  ? "border border-emerald-50 bg-emerald-50/30 text-emerald-950 shadow-sm"
+                  ? "border border-emerald-200 bg-[#DCFCE7] text-emerald-950 shadow-sm"
                   : "border border-gray-200 bg-white text-gray-800 shadow-sm"
               }`}
             >
@@ -59,18 +64,17 @@ function MessageList({ messages,isTyping,typingUser,onDeleteMessage }) {
                   🗑️ Delete for Me
                 </button>
 
-                {isMe && (
-                  <button
-                    onClick={() => {
-                      onDeleteMessage(message.id, "everyone");
-                      setActiveMenu(null);
-                    }}
-                    className="block w-full px-4 py-2 text-left text-xs text-red-600 hover:bg-red-50"
-                  >
-                    🗑️ Delete for Everyone
-                  </button>
-                )}
-
+                {isMe && canDeleteForEveryone && (
+                    <button
+                      onClick={() => {
+                        onDeleteMessage(message.id, "everyone");
+                        setActiveMenu(null);
+                      }}
+                      className="block w-full px-4 py-2 text-left text-xs text-red-600 hover:bg-red-50"
+                    >
+                      🗑️ Delete for Everyone
+                    </button>
+                  )}
               </div>
             )}  
             {message.fileUrl && message.messageType === "image" ? (
