@@ -5,6 +5,8 @@ import Footer from '../Landing/Components/Footer';
 import Sidebar from '../Seller/Components/Sidebar';
 
 function About({ showNav = true }) {
+  const SUPPORT_EMAIL = 'farmnet.support@gmail.com';
+  const SUPPORT_PHONE = '+94760421811';
   const location = useLocation();
   const isSellerView = location.pathname.startsWith('/dashboard/about');
 
@@ -103,16 +105,28 @@ function About({ showNav = true }) {
             
             <div className="flex flex-col sm:flex-row justify-center items-center gap-32 max-w-3xl mx-auto pt-2">
               {/* Call us Block */}
-              <div className="flex flex-col items-center space-y-3 p-6 transition">
-                <div className="text-5xl mb-1">📞</div>
-                <h3 className="text-xl font-bold text-slate-800">Call us</h3>
-              </div>
+              <a
+                href={`tel:${SUPPORT_PHONE}`}
+                className="flex flex-col items-center space-y-3 p-6 rounded-2xl hover:bg-slate-50 transition cursor-pointer group"
+              >
+                <div className="text-5xl mb-1 group-hover:scale-110 transition-transform">📞</div>
+                <h3 className="text-xl font-bold text-slate-800 group-hover:text-emerald-700 transition">
+                  Call us
+                </h3>
+                <span className="text-sm font-medium text-slate-500">{SUPPORT_PHONE}</span>
+              </a>
 
               {/* Email us Block */}
-              <div className="flex flex-col items-center space-y-3 p-6 transition">
-                <div className="text-5xl mb-1">✉️</div>
-                <h3 className="text-xl font-bold text-slate-800">Email us</h3>
-              </div>
+              <a
+                href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('FarmNet Support Inquiry')}`}
+                className="flex flex-col items-center space-y-3 p-6 rounded-2xl hover:bg-slate-50 transition cursor-pointer group"
+              >
+                <div className="text-5xl mb-1 group-hover:scale-110 transition-transform">✉️</div>
+                <h3 className="text-xl font-bold text-slate-800 group-hover:text-emerald-700 transition">
+                  Email us
+                </h3>
+                <span className="text-sm font-medium text-slate-500">{SUPPORT_EMAIL}</span>
+              </a>
             </div>
           </section>
 

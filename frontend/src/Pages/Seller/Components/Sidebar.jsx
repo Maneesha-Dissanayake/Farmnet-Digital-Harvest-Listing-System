@@ -243,7 +243,7 @@ function Sidebar({unreadCount = 0}) {
                   <span className={isActive ? 'text-white' : 'text-[#E0E3E5]'}>
                     <FiUser className="text-lg" />
                   </span>
-                  <span className="text-[13.5px]">My Profile</span>
+                  <span className="text-[13.5px]">Edit My Profile</span>
                 </>
               )}
             </NavLink>
