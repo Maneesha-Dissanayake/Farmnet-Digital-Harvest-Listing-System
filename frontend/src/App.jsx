@@ -7,6 +7,8 @@ import ProductDetails from './Pages/ProductDetails';
 import LoginModal from './Components/Auth/LoginModal';
 import RegisterModal from './Components/Auth/RegisterModal';
 import ProtectedRoute from './Components/Auth/ProtectedRoute';
+import ForgotPassword from './Components/Auth/ForgotPassword';
+import ResetPassword from './Components/Auth/ResetPassword';
 
 // Pages
 import Home from './Pages/Landing/Home';
@@ -91,6 +93,8 @@ function App() {
             />
           }
         />
+        <Route path="/forgot-password" element={<ForgotPassword/>} />
+        <Route path="/reset-password/:token" element={<ResetPassword />} />
 
         {/* Authenticated Routes */}
         <Route element={<ProtectedRoute />}>
