@@ -43,10 +43,10 @@ function Footer() {
             <div className="pt-2 space-y-1.5 text-sm text-slate-600">
               <p>Homagama, Western Province, Sri Lanka</p>
               <a
-                href="mailto:support@farmnet.lk"
+                href="mailto:farmnet.support@gmail.com"
                 className="inline-block font-medium text-emerald-700 hover:text-emerald-600 transition"
               >
-                support@farmnet.lk
+                farmnet.support@gmail.com
               </a>
             </div>
           </div>
