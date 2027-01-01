@@ -47,41 +47,38 @@ const sendMessage = async (req, res) => {
     const senderId = getCurrentUserId(req);
     const { receiverId, message, productId } = req.body;
 
-        
-      if (!receiverId) {
-        return res.status(400).json({
-          success: false,
-          message: "Receiver ID is required",
-        });
-      }
+    if (!receiverId) {
+      return res.status(400).json({
+        success: false,
+        message: "Receiver ID is required",
+      });
+    }
 
-      const file = req.file;
+    const file = req.file;
+    const cleanMessage = typeof message === "string" ? message.trim() : "";
 
-      const cleanMessage =
-        typeof message === "string" ? message.trim() : "";
+    if (!cleanMessage && !file) {
+      return res.status(400).json({
+        success: false,
+        message: "Message or file is required",
+      });
+    }
 
-      if (!cleanMessage && !file) {
-        return res.status(400).json({
-          success: false,
-          message: "Message or file is required",
-        });
-      }
+    if (cleanMessage.length > 1000) {
+      return res.status(400).json({
+        success: false,
+        message: "Message cannot exceed 1000 characters",
+      });
+    }
 
-      if (cleanMessage.length > 1000) {
-        return res.status(400).json({
-          success: false,
-          message: "Message cannot exceed 1000 characters",
-        });
-      }
+    const messageType = !file
+      ? "text"
+      : file.mimetype.startsWith("image/")
+      ? "image"
+      : "document";
 
-      const messageType = !file
-        ? "text"
-        : file.mimetype.startsWith("image/")
-        ? "image"
-        : "document";
-
-      const fileUrl = file ? file.path : "";
-      const fileName = file ? file.originalname : "";
+    const fileUrl = file ? file.path : "";
+    const fileName = file ? file.originalname : "";
 
     if (!mongoose.Types.ObjectId.isValid(receiverId)) {
       return res.status(400).json({
@@ -106,7 +103,7 @@ const sendMessage = async (req, res) => {
       });
     }
 
-    if (!receiver.isActive) {
+    if (receiver.isActive === false) {
       return res.status(403).json({
         success: false,
         message: "Receiver account is inactive",
@@ -136,78 +133,70 @@ const sendMessage = async (req, res) => {
       });
     }
 
-    if (!sender.isActive) {
+    if (sender.isActive === false) {
       return res.status(403).json({
         success: false,
+        code: "ACCOUNT_BLOCKED",
         message: "Sender account is inactive",
       });
     }
-
-
 
     if (senderId === String(receiverId)) {
       return res.status(400).json({
         success: false,
         message: "You cannot send a message to yourself",
-     });
-   }
+      });
+    }
 
-  if (!isValidProductId(productId)) {
-  return res.status(400).json({
-    success: false,
-    message: "Invalid product ID",
-  });
-}
+    if (!isValidProductId(productId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID",
+      });
+    }
 
-   
+    if (productId) {
+      const product = await Advertisement.findById(productId);
 
-if (productId) {
-  const product = await Advertisement.findById(productId);
-
-  if (!product) {
-    return res.status(404).json({
-      success: false,
-      message: "Advertisement not found",
-    });
-  }
-
-  const sellerParticipantId =
-    sender.role === "seller" ? senderId : receiverId;
-
-  if (String(product.seller_id) !== String(sellerParticipantId)) {
-    return res.status(403).json({
-      success: false,
-      message: "This product does not belong to the seller",
-    });
-  }
-}
-
-    let conversation = await findConversation(
-      senderId,
-      receiverId,
-      productId
-);
-    
-      if (
-        conversation &&
-        (
-          !conversation.participants.some(
-            (id) => String(id) === senderId
-          ) ||
-          !conversation.participants.some(
-            (id) => String(id) === String(receiverId)
-          )
-        )
-      ) {
-        return res.status(403).json({
+      if (!product || product.hiddenByBlock === true) {
+        return res.status(404).json({
           success: false,
-          message: "Invalid conversation participants",
+          message: "Advertisement not found",
         });
       }
 
+      const sellerParticipantId =
+        sender.role === "seller" ? senderId : receiverId;
 
+      if (String(product.seller_id) !== String(sellerParticipantId)) {
+        return res.status(403).json({
+          success: false,
+          message: "This product does not belong to the seller",
+        });
+      }
+    }
 
+    let conversation = await findConversation(senderId, receiverId, productId);
 
+    if (
+      conversation &&
+      (!conversation.participants.some((id) => String(id) === senderId) ||
+        !conversation.participants.some(
+          (id) => String(id) === String(receiverId)
+        ))
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Invalid conversation participants",
+      });
+    }
+
+    if (conversation && conversation.blockedParticipants?.length > 0) {
+      return res.status(403).json({
+        success: false,
+        message: "Cannot send messages in an unavailable conversation",
+      });
+    }
 
     // If it doesn't exist, create a new conversation
     if (!conversation) {
@@ -231,7 +220,13 @@ if (productId) {
       }
     }
 
-    
+    if (!conversation || conversation.blockedParticipants?.length > 0) {
+      return res.status(403).json({
+        success: false,
+        message: "Cannot send messages in an unavailable conversation",
+      });
+    }
+
     const newMessage = new Message({
       conversationId: conversation._id,
       senderId,
@@ -245,10 +240,11 @@ if (productId) {
 
     const savedMessage = await newMessage.save();
     conversation.lastMessageText =
-    cleanMessage || (messageType === "image" ? "Photo" : fileName);
-    
+      cleanMessage || (messageType === "image" ? "Photo" : fileName);
+
     await conversation.save();
-     // Emit message after saving
+
+    // Emit message after saving
     const io = req.app.get("io");
 
     if (io) {
@@ -276,7 +272,6 @@ if (productId) {
   }
 };
 
-// Get conversation between two users
 // Get messages for a specific product conversation
 const getMessages = async (req, res) => {
   try {
@@ -284,78 +279,69 @@ const getMessages = async (req, res) => {
     const { productId } = req.query;
     const currentUserId = getCurrentUserId(req);
 
-        if (String(user1) === String(user2)) {
-            return res.status(400).json({
-              success: false,
-              message: "Invalid conversation participants",
-            });
-          }
-        if (
-          !mongoose.Types.ObjectId.isValid(user1) ||
-          !mongoose.Types.ObjectId.isValid(user2)
-        ) {
-          return res.status(400).json({
-            success: false,
-            message: "Invalid user ID",
-          });
-        }
+    if (String(user1) === String(user2)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid conversation participants",
+      });
+    }
 
-      if (
-        String(user1) !== currentUserId &&
-        String(user2) !== currentUserId
-      ) {
-        return res.status(403).json({
+    if (
+      !mongoose.Types.ObjectId.isValid(user1) ||
+      !mongoose.Types.ObjectId.isValid(user2)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid user ID",
+      });
+    }
+
+    if (String(user1) !== currentUserId && String(user2) !== currentUserId) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not allowed to view this conversation",
+      });
+    }
+
+    if (!isValidProductId(productId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID",
+      });
+    }
+
+    if (productId) {
+      const product = await Advertisement.findById(productId);
+
+      if (!product || product.hiddenByBlock === true) {
+        return res.status(404).json({
           success: false,
-          message: "You are not allowed to view this conversation",
+          message: "Advertisement not found",
         });
       }
+    }
 
-    
+    const conversation = await findConversation(user1, user2, productId);
 
-    // Find conversation for these two users + this product
-    if (!isValidProductId(productId)) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid product ID",
-    });
-  }
-
-  if (productId) {
-  const product = await Advertisement.findById(productId);
-
-  if (!product) {
-    return res.status(404).json({
-      success: false,
-      message: "Advertisement not found",
-    });
-  }
-}
-
-  const conversation = await findConversation(
-    user1,
-    user2,
-    productId
-  );
-
-    // No conversation yet = no messages
-    if (!conversation) {
+    // No conversation yet or hidden by block = no messages
+    if (!conversation || conversation.blockedParticipants?.length > 0) {
       return res.status(200).json({
         success: true,
         data: [],
       });
     }
 
-    // Load only messages belonging to this conversation
+    // Load only visible messages belonging to this conversation
     const messages = await Message.find({
       conversationId: conversation._id,
       deletedFor: { $ne: currentUserId },
+      "blockedParticipants.0": { $exists: false },
     }).sort({ createdAt: 1 });
 
     res.status(200).json({
       success: true,
       data: messages,
     });
-
   } catch (error) {
     console.log(error);
 
@@ -367,9 +353,6 @@ const getMessages = async (req, res) => {
 };
 
 // Mark messages as read
-
-
-
 const markMessagesAsRead = async (req, res) => {
   try {
     const { conversationId } = req.params;
@@ -391,14 +374,18 @@ const markMessagesAsRead = async (req, res) => {
       });
     }
 
-    if (
-      !conversation.participants.some(
-        (id) => String(id) === currentUserId
-      )
-    ) {
+    if (!conversation.participants.some((id) => String(id) === currentUserId)) {
       return res.status(403).json({
         success: false,
         message: "Not allowed",
+      });
+    }
+
+    if (conversation.blockedParticipants?.length > 0) {
+      return res.status(200).json({
+        success: true,
+        message: "No unread messages",
+        modifiedCount: 0,
       });
     }
 
@@ -411,16 +398,24 @@ const markMessagesAsRead = async (req, res) => {
         $all: [currentUserId, String(otherUserId)],
         $size: 2,
       },
+      "blockedParticipants.0": { $exists: false },
     }).select("_id");
 
-    const conversationIds = allConversations.map(
-      (conv) => conv._id
-    );
+    const conversationIds = allConversations.map((conv) => conv._id);
+
+    if (conversationIds.length === 0) {
+      return res.status(200).json({
+        success: true,
+        message: "No unread messages",
+        modifiedCount: 0,
+      });
+    }
 
     const unreadMessages = await Message.find({
       conversationId: { $in: conversationIds },
       receiverId: currentUserId,
       isRead: { $ne: true },
+      "blockedParticipants.0": { $exists: false },
     }).select("senderId conversationId");
 
     const result = await Message.updateMany(
@@ -428,6 +423,7 @@ const markMessagesAsRead = async (req, res) => {
         conversationId: { $in: conversationIds },
         receiverId: currentUserId,
         isRead: { $ne: true },
+        "blockedParticipants.0": { $exists: false },
       },
       {
         $set: { isRead: true },
@@ -438,9 +434,7 @@ const markMessagesAsRead = async (req, res) => {
 
     if (io && result.modifiedCount > 0) {
       const senderIds = [
-        ...new Set(
-          unreadMessages.map((msg) => String(msg.senderId))
-        ),
+        ...new Set(unreadMessages.map((msg) => String(msg.senderId))),
       ];
 
       senderIds.forEach((senderId) => {
@@ -462,7 +456,6 @@ const markMessagesAsRead = async (req, res) => {
       message: "Messages marked as read",
       modifiedCount: result.modifiedCount,
     });
-
   } catch (error) {
     console.error("Mark messages as read error:", error);
 
@@ -473,254 +466,246 @@ const markMessagesAsRead = async (req, res) => {
   }
 };
 
+// Delete Message - For Me / For Everyone
+const deleteMessage = async (req, res) => {
+  try {
+    const { messageId } = req.params;
+    const { deleteType } = req.body;
+    const currentUserId = getCurrentUserId(req);
 
+    if (!mongoose.Types.ObjectId.isValid(messageId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid message ID",
+      });
+    }
 
-  // Delete Message - For Me / For Everyone
-  const deleteMessage = async (req, res) => {
-    try {
-      const { messageId } = req.params;
-      const { deleteType } = req.body;
-      const currentUserId = getCurrentUserId(req);
+    if (!["me", "everyone"].includes(deleteType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid delete type",
+      });
+    }
 
-      if (!mongoose.Types.ObjectId.isValid(messageId)) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid message ID",
-        });
-      }
+    const message = await Message.findById(messageId);
 
-      if (!["me", "everyone"].includes(deleteType)) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid delete type",
-        });
-      }
+    if (!message) {
+      return res.status(404).json({
+        success: false,
+        message: "Message not found",
+      });
+    }
 
-      const message = await Message.findById(messageId);
+    const conversation = await Conversation.findById(message.conversationId);
 
-      if (!message) {
-        return res.status(404).json({
-          success: false,
-          message: "Message not found",
-        });
-      }
+    if (
+      !conversation ||
+      !conversation.participants.some((id) => String(id) === currentUserId)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Not allowed",
+      });
+    }
 
-      const conversation = await Conversation.findById(
-        message.conversationId
+    if (
+      conversation.blockedParticipants?.length > 0 ||
+      message.blockedParticipants?.length > 0
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Conversation is unavailable",
+      });
+    }
+
+    const io = req.app.get("io");
+
+    // Delete for Me
+    if (deleteType === "me") {
+      await Message.updateOne(
+        { _id: messageId },
+        { $addToSet: { deletedFor: currentUserId } }
       );
-
-      if (
-        !conversation ||
-        !conversation.participants.some(
-          (id) => String(id) === currentUserId
-        )
-      ) {
-        return res.status(403).json({
-          success: false,
-          message: "Not allowed",
-        });
-      }
-
-      const io = req.app.get("io");
-
-      // Delete for Me
-      if (deleteType === "me") {
-        await Message.updateOne(
-          { _id: messageId },
-          { $addToSet: { deletedFor: currentUserId } }
-        );
-
-        return res.status(200).json({
-          success: true,
-          message: "Message deleted for you",
-        });
-      }
-
-      // Only sender can delete for everyone
-      if (String(message.senderId) !== currentUserId) {
-        return res.status(403).json({
-          success: false,
-          message: "Only sender can delete for everyone",
-        });
-      }
-
-      // Allow Delete for Everyone only within 6 hours
-      const SIX_HOURS = 6 * 60 * 60 * 1000;
-
-      const messageAge = Date.now() - new Date(message.createdAt).getTime();
-
-      if (messageAge > SIX_HOURS) {
-        return res.status(403).json({
-          success: false,
-          message: "You can only delete messages for everyone within 6 hours",
-        });
-      }
-
-      // Delete attachment from Cloudinary
-      if (message.fileUrl) {
-        const resourceType =
-          message.messageType === "image" ? "image" : "raw";
-
-        await deleteFromCloudinary(message.fileUrl, resourceType);
-      }
-
-      await Message.findByIdAndDelete(messageId);
-
-      if (io) {
-        conversation.participants.forEach((participantId) => {
-          io.to(String(participantId)).emit("messageDeleted", {
-            messageId: String(messageId),
-            conversationId: String(message.conversationId),
-            deleteType: "everyone",
-          });
-        });
-      }
 
       return res.status(200).json({
         success: true,
-        message: "Message deleted for everyone",
-      });
-
-    } catch (error) {
-      console.error("Delete message error:", error);
-
-      return res.status(500).json({
-        success: false,
-        message: "Failed to delete message",
+        message: "Message deleted for you",
       });
     }
-  };
+
+    // Only sender can delete for everyone
+    if (String(message.senderId) !== currentUserId) {
+      return res.status(403).json({
+        success: false,
+        message: "Only sender can delete for everyone",
+      });
+    }
+
+    // Allow Delete for Everyone only within 6 hours
+    const SIX_HOURS = 6 * 60 * 60 * 1000;
+    const messageAge = Date.now() - new Date(message.createdAt).getTime();
+
+    if (messageAge > SIX_HOURS) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only delete messages for everyone within 6 hours",
+      });
+    }
+
+    // Delete attachment from Cloudinary
+    if (message.fileUrl) {
+      const resourceType = message.messageType === "image" ? "image" : "raw";
+      await deleteFromCloudinary(message.fileUrl, resourceType);
+    }
+
+    await Message.findByIdAndDelete(messageId);
+
+    if (io) {
+      conversation.participants.forEach((participantId) => {
+        io.to(String(participantId)).emit("messageDeleted", {
+          messageId: String(messageId),
+          conversationId: String(message.conversationId),
+          deleteType: "everyone",
+        });
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Message deleted for everyone",
+    });
+  } catch (error) {
+    console.error("Delete message error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete message",
+    });
+  }
+};
 
 const createOrGetConversation = async (req, res) => {
   try {
     const { buyerId, sellerId, productId } = req.body;
     console.log("CONVERSATION REQUEST:", req.body);
 
-if (!buyerId || !sellerId) {
-  return res.status(400).json({
-    success: false,
-    message: "buyerId and sellerId are required",
-  });
-}
+    if (!buyerId || !sellerId) {
+      return res.status(400).json({
+        success: false,
+        message: "buyerId and sellerId are required",
+      });
+    }
 
-if (
-  !mongoose.Types.ObjectId.isValid(buyerId) ||
-  !mongoose.Types.ObjectId.isValid(sellerId)
-) {
-  return res.status(400).json({
-    success: false,
-    message: "Invalid buyer or seller ID",
-  });
-}
+    if (
+      !mongoose.Types.ObjectId.isValid(buyerId) ||
+      !mongoose.Types.ObjectId.isValid(sellerId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid buyer or seller ID",
+      });
+    }
 
-if (String(buyerId) === String(sellerId)) {
-  return res.status(400).json({
-    success: false,
-    message: "Buyer and seller cannot be the same user",
-  });
-}
+    if (String(buyerId) === String(sellerId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Buyer and seller cannot be the same user",
+      });
+    }
 
+    const buyer = await User.findById(buyerId);
 
+    if (!buyer) {
+      return res.status(404).json({
+        success: false,
+        message: "Buyer not found",
+      });
+    }
 
-const buyer = await User.findById(buyerId);
+    const seller = await User.findById(sellerId);
 
-if (!buyer) {
-  return res.status(404).json({
-    success: false,
-    message: "Buyer not found",
-  });
-}
+    if (!seller) {
+      return res.status(404).json({
+        success: false,
+        message: "Seller not found",
+      });
+    }
 
+    if (buyer.role !== "buyer") {
+      return res.status(403).json({
+        success: false,
+        message: "User is not a buyer",
+      });
+    }
 
-const seller = await User.findById(sellerId);
+    if (seller.role !== "seller") {
+      return res.status(403).json({
+        success: false,
+        message: "User is not a seller",
+      });
+    }
 
-if (!seller) {
-  return res.status(404).json({
-    success: false,
-    message: "Seller not found",
-  });
-}
+    if (buyer.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        message: "Buyer account is inactive",
+      });
+    }
 
+    if (seller.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        message: "Seller account is inactive",
+      });
+    }
 
-if (buyer.role !== "buyer") {
-  return res.status(403).json({
-    success: false,
-    message: "User is not a buyer",
-  });
-}
+    const currentUserId = getCurrentUserId(req);
 
-if (seller.role !== "seller") {
-  return res.status(403).json({
-    success: false,
-    message: "User is not a seller",
-  });
-}
-
-
-if (!buyer.isActive) {
-  return res.status(403).json({
-    success: false,
-    message: "Buyer account is inactive",
-  });
-}
-
-if (!seller.isActive) {
-  return res.status(403).json({
-    success: false,
-    message: "Seller account is inactive",
-  });
-}
-
-
-
-
-const currentUserId = getCurrentUserId(req);
-
-if (
-  String(buyerId) !== currentUserId &&
-  String(sellerId) !== currentUserId
-) {
-  return res.status(403).json({
-    success: false,
-    message: "You are not allowed to create this conversation",
-  });
-}
+    if (String(buyerId) !== currentUserId && String(sellerId) !== currentUserId) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not allowed to create this conversation",
+      });
+    }
 
     // Check whether conversation already exists
-      if (!isValidProductId(productId)) {
+    if (!isValidProductId(productId)) {
       return res.status(400).json({
         success: false,
         message: "Invalid product ID",
       });
     }
 
-      if (productId) {
-        const product = await Advertisement.findById(productId);
+    if (productId) {
+      const product = await Advertisement.findById(productId);
 
-        if (!product) {
-          return res.status(404).json({
-            success: false,
-            message: "Advertisement not found",
-          });
-        }
+      if (!product || product.hiddenByBlock === true) {
+        return res.status(404).json({
+          success: false,
+          message: "Advertisement not found",
+        });
+      }
 
-        if (String(product.seller_id) !== String(sellerId)) {
-          return res.status(403).json({
-            success: false,
-            message: "This product does not belong to the seller",
-          });
-        }
+      if (String(product.seller_id) !== String(sellerId)) {
+        return res.status(403).json({
+          success: false,
+          message: "This product does not belong to the seller",
+        });
+      }
     }
 
-    let conversation = await findConversation(
-      buyerId,
-      sellerId,
-      productId
-    );
+    let conversation = await findConversation(buyerId, sellerId, productId);
     console.log("EXISTING CONVERSATION:", conversation);
 
+    if (conversation && conversation.blockedParticipants?.length > 0) {
+      return res.status(403).json({
+        success: false,
+        message: "Conversation is unavailable",
+      });
+    }
+
     // Create only if it doesn't exist
-   if (!conversation) {
+    if (!conversation) {
       try {
         conversation = await Conversation.create({
           participants: [buyerId, sellerId],
@@ -730,24 +715,26 @@ if (
         });
 
         console.log("CREATED CONVERSATION:", conversation);
-
       } catch (error) {
         if (error.code === 11000) {
-          conversation = await findConversation(
-            buyerId,
-            sellerId,
-            productId
-          );
+          conversation = await findConversation(buyerId, sellerId, productId);
         } else {
           throw error;
         }
       }
     }
+
+    if (!conversation || conversation.blockedParticipants?.length > 0) {
+      return res.status(403).json({
+        success: false,
+        message: "Conversation is unavailable",
+      });
+    }
+
     return res.status(200).json({
       success: true,
       data: conversation,
     });
-
   } catch (error) {
     console.error("Conversation error:", error);
 
@@ -757,10 +744,10 @@ if (
     });
   }
 };
+
 const getUserConversations = async (req, res) => {
   try {
     const { userId } = req.params;
-
     const currentUserId = getCurrentUserId(req);
 
     if (!userId) {
@@ -769,7 +756,6 @@ const getUserConversations = async (req, res) => {
         message: "User ID is required",
       });
     }
-
 
     if (!mongoose.Types.ObjectId.isValid(userId)) {
       return res.status(400).json({
@@ -785,9 +771,10 @@ const getUserConversations = async (req, res) => {
       });
     }
 
-    // Get all conversations for this user
+    // Get only visible conversations for this user
     const conversations = await Conversation.find({
       participants: userId,
+      "blockedParticipants.0": { $exists: false },
     }).sort({ updatedAt: -1 });
 
     // Remove duplicate users from conversation list
@@ -809,26 +796,28 @@ const getUserConversations = async (req, res) => {
       }
     }
 
-    // Get the other user's details
+    // Get the other user's details (skip blocked/deleted users)
     const conversationList = await Promise.all(
       uniqueConversations.map(async (conversation) => {
-
         const otherUserId = conversation.participants.find(
           (id) => String(id) !== String(userId)
         );
 
         const otherUser = await User.findById(otherUserId).select(
-          "username fullName profileImage role"
+          "username fullName profileImage role isActive"
         );
 
+        if (!otherUser || otherUser.isActive === false) {
+          return null;
+        }
+
         const userConversationIds = conversations
-          .filter((conv) =>
-            conv.participants.some(
-              (id) => String(id) === currentUserId
-            ) &&
-            conv.participants.some(
-              (id) => String(id) === String(otherUserId)
-            )
+          .filter(
+            (conv) =>
+              conv.participants.some((id) => String(id) === currentUserId) &&
+              conv.participants.some(
+                (id) => String(id) === String(otherUserId)
+              )
           )
           .map((conv) => conv._id);
 
@@ -837,23 +826,20 @@ const getUserConversations = async (req, res) => {
           receiverId: currentUserId,
           isRead: { $ne: true },
           deletedFor: { $ne: currentUserId },
+          "blockedParticipants.0": { $exists: false },
         });
+
         return {
           conversationId: conversation._id,
           userId: otherUserId,
           unreadCount,
-
           name:
-          otherUser?.role === "seller"
-            ? otherUser?.fullName || "Seller"
-            : otherUser?.username || "Buyer",
-
-          image: otherUser?.profileImage || "",
-          role: otherUser?.role || "",
-
-          lastMessage:
-            conversation.lastMessageText || "No messages yet",
-
+            otherUser.role === "seller"
+              ? otherUser.fullName || "Seller"
+              : otherUser.username || "Buyer",
+          image: otherUser.profileImage || "",
+          role: otherUser.role || "",
+          lastMessage: conversation.lastMessageText || "No messages yet",
           productId: conversation.productId,
           updatedAt: conversation.updatedAt,
         };
@@ -862,9 +848,8 @@ const getUserConversations = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      data: conversationList,
+      data: conversationList.filter(Boolean),
     });
-
   } catch (error) {
     console.error("Get conversations error:", error);
 
@@ -874,6 +859,7 @@ const getUserConversations = async (req, res) => {
     });
   }
 };
+
 module.exports = {
   sendMessage,
   getMessages,

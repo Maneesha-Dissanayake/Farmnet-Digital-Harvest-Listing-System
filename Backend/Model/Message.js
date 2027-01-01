@@ -10,10 +10,10 @@ const messageSchema = new mongoose.Schema(
     senderId: {
       type: String,
       required: true,
-        validate: {
-          validator: (id) => mongoose.Types.ObjectId.isValid(id),
-          message: "Invalid sender ID",
-        },
+      validate: {
+        validator: (id) => mongoose.Types.ObjectId.isValid(id),
+        message: "Invalid sender ID",
+      },
     },
     receiverId: {
       type: String,
@@ -49,7 +49,13 @@ const messageSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
-    
+
+    // Tracks blocked participant IDs (String) for dual-block-safe soft hiding
+    blockedParticipants: {
+      type: [String],
+      default: [],
+    },
+
     message: {
       type: String,
       trim: true,
@@ -74,8 +80,8 @@ messageSchema.pre("save", function () {
     this.text = this.message;
   }
   if (this.senderId === this.receiverId) {
-  throw new Error("Sender and receiver cannot be the same");
-}
+    throw new Error("Sender and receiver cannot be the same");
+  }
 });
 
 module.exports = mongoose.model("Message", messageSchema);
