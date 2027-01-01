@@ -126,28 +126,13 @@ function Footer() {
             </h5>
             <ul className="space-y-2.5 text-sm text-slate-600">
               <li>
-                <Link to="/contact" className="hover:text-emerald-700 transition">
+                <Link to="/about" className="hover:text-emerald-700 transition">
                   Contact &amp; Support
                 </Link>
               </li>
               <li>
                 <Link to="/privacy" className="hover:text-emerald-700 transition">
                   Privacy Policy
-                </Link>
-              </li>
-              <li>
-                <Link to="/terms" className="hover:text-emerald-700 transition">
-                  Terms of Service
-                </Link>
-              </li>
-              <li>
-                <Link to="/buyer-agreement" className="hover:text-emerald-700 transition">
-                  Buyer Agreement
-                </Link>
-              </li>
-              <li>
-                <Link to="/seller-agreement" className="hover:text-emerald-700 transition">
-                  Seller Agreement
                 </Link>
               </li>
             </ul>
