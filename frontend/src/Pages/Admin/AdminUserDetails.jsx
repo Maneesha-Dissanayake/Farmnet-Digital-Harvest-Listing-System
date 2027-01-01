@@ -446,9 +446,8 @@ const AdminUserDetails = () => {
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[#F9FAFB] font-sans relative">
       {/* Locked Admin Sidebar */}
-      <div className="h-screen shrink-0 sticky top-0 overflow-y-auto">
+      
         <Sidebar />
-      </div>
 
       <main className="flex-1 flex flex-col h-screen overflow-y-auto min-w-0">
         {/* Top Header */}

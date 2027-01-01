@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useState } from "react";
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -9,12 +9,21 @@ import {
   Settings2,
   Settings,
   LogOut,
-  FileText
+  FileText,
+  Menu,
+  X
 } from 'lucide-react';
 
 const Sidebar = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const [isOpen, setIsOpen] = useState(false);
+
+const handleNavClick = () => {
+  if (window.innerWidth < 768) {
+    setIsOpen(false);
+  }
+};
 
   // Helper function to check active routes
   const isActive = (path) => {
@@ -33,7 +42,29 @@ const Sidebar = () => {
   };
 
   return (
-    <aside className="w-[260px] bg-[#2A2D34] text-gray-300 h-screen flex flex-col justify-between shrink-0 font-sans">
+    <>
+      {/* Mobile Menu Toggle Button */}
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        aria-label="Toggle Admin Sidebar"
+        className="md:hidden fixed top-4 left-4 z-50 p-2.5 rounded-xl bg-[#2A2D34] text-gray-200 border border-gray-700 shadow-lg"
+      >
+        {isOpen ? <X size={20} /> : <Menu size={20} />}
+      </button>
+
+      {/* Dimmed Backdrop (Mobile Only) */}
+      {isOpen && (
+        <div
+          onClick={() => setIsOpen(false)}
+          className="fixed inset-0 bg-black/60 z-40 md:hidden"
+        />
+      )}
+    < aside className={`fixed md:sticky md:top-0 inset-y-0 left-0 z-40 w-[260px] bg-[#2A2D34] text-gray-300 h-screen overflow-y-auto flex flex-col justify-between shrink-0 font-sans transition-transform duration-300 ease-in-out ${
+      isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+    }`}
+      >
+ 
       <div>
         {/* Branding Area */}
         <div className="p-6 flex flex-col items-center border-b border-gray-700">
@@ -52,6 +83,7 @@ const Sidebar = () => {
         <nav className="mt-6 px-4 space-y-1">
           <Link
             to="/admin/dashboard"
+            onClick={handleNavClick}
             className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive('/admin/dashboard') ? 'text-white bg-gray-700/50' : 'hover:text-white hover:bg-gray-700/30'}`}
           >
             <LayoutDashboard size={20} />
@@ -60,6 +92,7 @@ const Sidebar = () => {
 
           <Link
             to="/admin/users"
+            onClick={handleNavClick}
             className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive('/admin/users') ? 'text-white bg-gray-700/50' : 'hover:text-white hover:bg-gray-700/30'}`}
           >
             <Users size={20} />
@@ -127,6 +160,7 @@ const Sidebar = () => {
         </button>
       </div>
     </aside>
+    </>
   );
 };
 

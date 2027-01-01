@@ -98,31 +98,32 @@ const ReportUpdate = () => {
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[#F9FAFB] font-sans relative">
       {/* Locked Admin Sidebar */}
-      <div className="h-screen shrink-0 sticky top-0 overflow-y-auto">
+      
         <Sidebar />
-      </div>
 
       <main className="flex-1 flex flex-col h-screen overflow-y-auto min-w-0">
         {/* Top Header Section */}
-        <header className="relative z-30 shrink-0 bg-white px-8 py-6 flex justify-between items-start border-b border-gray-100">
+        <header className="relative z-30 shrink-0 bg-white px-4 pt-16 pb-5 md:px-8 md:py-6 flex flex-col md:flex-row md:justify-between md:items-start gap-4 border-b border-gray-100">
           <div>
             <h1 className="text-[32px] font-bold text-gray-900 leading-tight">Report update</h1>
             <p className="text-gray-500 text-sm mt-1">Review user reports and take moderation actions.</p>
           </div>
-          <div className="flex items-center gap-4 mt-2">
+          <div className="flex items-center gap-3 w-full md:w-auto md:mt-2"></div>
+          <div className="flex-1 md:flex-none">
             <AdminGlobalSearch
               placeholder="Global search..."
               onSearchChange={setSearchTerm}
             />
+           <div/> 
             <AdminNotificationBell />
           </div>
         </header>
 
         {/* Main Content Container */}
-        <div className="p-8">
+        <div className="p-4 md:p-8">
           {/* Status Filter Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {['All', 'Pending', 'Reviewed', 'Resolved'].map((tab) => (
                 <button
                   key={tab}

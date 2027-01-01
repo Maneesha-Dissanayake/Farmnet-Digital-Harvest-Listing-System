@@ -138,6 +138,7 @@ function Sidebar({unreadCount = 0}) {
               <NavLink
                 key={item.name}
                 to={item.path}
+                end
                 onClick={handleNavClick}
                 className={({ isActive }) =>
                   `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${

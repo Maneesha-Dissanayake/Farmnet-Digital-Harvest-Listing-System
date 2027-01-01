@@ -261,13 +261,12 @@ const AdModeration = () => {
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[#F9FAFB] font-sans relative">
       {/* Reusable Admin Sidebar (Locked) */}
-      <div className="h-screen shrink-0 sticky top-0 overflow-y-auto">
         <Sidebar />
-      </div>
+      
 
       <main className="flex-1 flex flex-col h-screen overflow-y-auto min-w-0">
         {/* Top Header Section */}
-        <header className="relative z-30 shrink-0 bg-white px-8 py-6 flex justify-between items-start border-b border-gray-100">
+        <header className="relative z-30 shrink-0 bg-white px-4 pt-16 pb-5 md:px-8 md:py-6 flex flex-col md:flex-row md:justify-between md:items-start gap-4 border-b border-gray-100">
           <div>
             <h1 className="text-[32px] font-bold text-gray-900 leading-tight">Ad moderation</h1>
             <p className="text-gray-500 text-sm mt-1">

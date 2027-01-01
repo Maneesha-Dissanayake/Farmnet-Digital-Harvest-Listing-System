@@ -541,13 +541,13 @@ const PlatformReport = () => {
       `}</style>
 
       {/* Sidebar hidden during print */}
-      <div className="h-screen shrink-0 sticky top-0 overflow-y-auto print:hidden">
+  
         <Sidebar />
-      </div>
+      
 
       <main className="flex-1 flex flex-col h-screen overflow-y-auto min-w-0 print:block print:h-auto print:overflow-visible print:bg-white print:p-0">
         {/* Top Action Header */}
-        <header className="bg-white px-8 py-6 flex flex-wrap justify-between items-center gap-4 border-b border-gray-100 print:hidden shrink-0">
+        <header className="relative z-30 shrink-0 bg-white px-4 pt-16 pb-5 md:px-8 md:py-6 flex flex-col md:flex-row md:justify-between md:items-start gap-4 border-b border-gray-100">
           <div>
             <h1 className="text-[32px] font-bold text-gray-900 leading-tight">
               Platform Summary Report
