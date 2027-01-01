@@ -5,6 +5,7 @@ const Category = require('../Model/Category');
 const Report = require('../Model/Report');
 const VerificationRequest = require('../Model/VerificationRequest');
 const Review = require('../Model/Review');
+const { sendAccountStatusEmail } = require('../utils/Mailer');
 const { deleteFromCloudinary } = require('../utils/cloudinary');
 const {
   cascadeHideUserActivity,
@@ -435,7 +436,13 @@ const updateUserStatus = async (req, res) => {
       safeUser.isVerified = false;
       safeUser.verificationStatus = null;
     }
-
+    if (normalizedAction === 'block' || normalizedAction === 'unblock') {
+      sendAccountStatusEmail({
+        to: safeUser.email,
+        name: safeUser.fullName || safeUser.username || 'User',
+        action: normalizedAction,
+      });
+    }
     res.status(200).json({ message, user: safeUser });
   } catch (error) {
     res.status(500).json({ message: 'Error updating user', error: error.message });
