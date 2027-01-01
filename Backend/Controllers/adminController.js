@@ -3,29 +3,99 @@ const User = require('../Model/userModel');
 const Advertisement = require('../Model/Advertiesetment');
 const Category = require('../Model/Category');
 const Report = require('../Model/Report');
+const VerificationRequest = require('../Model/VerificationRequest');
+const Review = require('../Model/Review');
 const { deleteFromCloudinary } = require('../utils/cloudinary');
 
 const APPROVED_STATUSES = ['approved', 'Approved', 'active', 'Active'];
+const PENDING_STATUSES = ['pending', 'Pending', '', null];
+const HIDDEN_STATUSES = ['hidden', 'Hidden'];
+const REJECTED_STATUSES = ['rejected', 'Rejected'];
 
-// 1. Get Dashboard Stats (Accurately counting valid roles)
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const sanitizeNote = (value) =>
+  typeof value === 'string' ? value.trim().slice(0, 500) : '';
+
+const escapeRegex = (value) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const getAdminId = (req) => req.user?._id || req.user?.id || null;
+
+// Build a Map of sellerId -> newest VerificationRequest (expects newest-first array)
+const buildLatestRequestMap = (requests) => {
+  const map = new Map();
+  for (const reqDoc of requests) {
+    const key = reqDoc?.sellerId ? String(reqDoc.sellerId) : '';
+    if (key && !map.has(key)) {
+      map.set(key, reqDoc);
+    }
+  }
+  return map;
+};
+
+// Derive unified seller verification status from User.isVerified + latest VerificationRequest
+const resolveVerificationStatus = (isVerified, latestRequest) => {
+  if (isVerified === true) return 'verified';
+  const reqStatus = (latestRequest?.status || '').toLowerCase();
+  if (reqStatus === 'pending') return 'pending';
+  if (reqStatus === 'rejected') return 'rejected';
+  return 'not_verified';
+};
+
+// 1. Get Dashboard Stats (Accurately counting valid roles & real seller verifications)
 const getDashboardStats = async (req, res) => {
   try {
-    const verifiedSellers = await User.countDocuments({ role: 'seller' });
-    const registeredBuyers = await User.countDocuments({ role: 'buyer' });
-    const totalUsers = verifiedSellers + registeredBuyers;
+    const [
+      sellers,
+      allRequests,
+      registeredBuyers,
+      pendingAds,
+      activeListings,
+      hiddenAds,
+      rejectedAds
+    ] = await Promise.all([
+      User.find({ role: { $regex: /^seller$/i } }).select('_id isVerified').lean(),
+      VerificationRequest.find()
+        .sort({ createdAt: -1 })
+        .select('sellerId status createdAt')
+        .lean(),
+      User.countDocuments({ role: { $regex: /^buyer$/i } }),
+      Advertisement.countDocuments({ status: { $in: PENDING_STATUSES } }),
+      Advertisement.countDocuments({ status: { $in: APPROVED_STATUSES } }),
+      Advertisement.countDocuments({ status: { $in: HIDDEN_STATUSES } }),
+      Advertisement.countDocuments({ status: { $in: REJECTED_STATUSES } })
+    ]);
 
-    const pendingAds = await Advertisement.countDocuments({ status: 'pending' });
-    const activeListings = await Advertisement.countDocuments({
-      status: { $in: APPROVED_STATUSES }
-    });
-    const hiddenAds = await Advertisement.countDocuments({ status: 'hidden' });
-    const rejectedAds = await Advertisement.countDocuments({ status: 'rejected' });
+    const latestReqMap = buildLatestRequestMap(allRequests);
+
+    let verifiedSellers = 0;
+    let pendingVerifications = 0;
+    let rejectedVerifications = 0;
+    let notVerifiedSellers = 0;
+
+    for (const seller of sellers) {
+      const vStatus = resolveVerificationStatus(
+        seller.isVerified === true,
+        latestReqMap.get(String(seller._id))
+      );
+      if (vStatus === 'verified') verifiedSellers += 1;
+      else if (vStatus === 'pending') pendingVerifications += 1;
+      else if (vStatus === 'rejected') rejectedVerifications += 1;
+      else notVerifiedSellers += 1;
+    }
+
+    const totalSellers = sellers.length;
+    const totalUsers = totalSellers + registeredBuyers;
 
     res.status(200).json({
       totalUsers,
-      totalSellers: verifiedSellers,
+      totalSellers,
       totalBuyers: registeredBuyers,
       verifiedSellers,
+      pendingVerifications,
+      notVerifiedSellers,
+      rejectedVerifications,
       registeredBuyers,
       activeListings,
       pendingAds,
@@ -37,18 +107,88 @@ const getDashboardStats = async (req, res) => {
   }
 };
 
-// 2. Get All Users
+// 2. Get All Users (supports optional ?role=, ?verificationStatus=, ?search=)
 const getAllUsers = async (req, res) => {
   try {
-    const users = await User.find({ role: { $ne: 'admin' } }).select('-password');
+    const { role, verificationStatus, search } = req.query;
+    const normalizedRole = role ? role.trim().toLowerCase() : 'all';
+    const filter = { role: { $not: /^admin$/i } };
 
-    const formattedUsers = users.map((u) => ({
-      _id: u._id,
-      name: u.fullName || u.username || 'Unknown User',
-      email: u.email,
-      role: u.role.charAt(0).toUpperCase() + u.role.slice(1),
-      status: u.isActive ? 'Verified' : 'Blocked'
-    }));
+    if (normalizedRole && normalizedRole !== 'all') {
+      if (normalizedRole === 'admin') {
+        return res.status(200).json([]);
+      }
+      filter.role = { $regex: new RegExp(`^${escapeRegex(normalizedRole)}$`, 'i') };
+    }
+
+    const vFilter = (verificationStatus || '').trim().toLowerCase();
+    if (vFilter && vFilter !== 'all') {
+      if (!['verified', 'pending', 'rejected', 'not_verified'].includes(vFilter)) {
+        return res
+          .status(400)
+          .json({ message: `Invalid verification status filter: ${verificationStatus}` });
+      }
+      if (normalizedRole !== 'all' && normalizedRole !== 'seller') {
+        return res.status(200).json([]);
+      }
+      filter.role = { $regex: /^seller$/i };
+    }
+
+    const users = await User.find(filter)
+      .select('-password')
+      .sort({ createdAt: -1 });
+
+    const sellerIds = users
+      .filter((u) => (u.role || '').toLowerCase() === 'seller')
+      .map((u) => u._id);
+
+    const sellerRequests =
+      sellerIds.length > 0
+        ? await VerificationRequest.find({ sellerId: { $in: sellerIds } })
+            .sort({ createdAt: -1 })
+            .select('sellerId status createdAt')
+            .lean()
+        : [];
+
+    const latestReqMap = buildLatestRequestMap(sellerRequests);
+
+    let formattedUsers = users.map((u) => {
+      const roleLower = (u.role || 'buyer').toLowerCase();
+      const isSeller = roleLower === 'seller';
+      const isActive = u.isActive !== false;
+      const isVerified = isSeller && u.isVerified === true;
+      const vStatus = isSeller
+        ? resolveVerificationStatus(isVerified, latestReqMap.get(String(u._id)))
+        : null;
+
+      return {
+        _id: u._id,
+        name: u.fullName || u.username || 'Unknown User',
+        email: u.email,
+        role: roleLower.charAt(0).toUpperCase() + roleLower.slice(1),
+        status: isActive ? 'Active' : 'Blocked',
+        isActive,
+        isVerified,
+        verificationStatus: vStatus,
+        createdAt: u.createdAt
+      };
+    });
+
+    if (vFilter && vFilter !== 'all') {
+      formattedUsers = formattedUsers.filter((u) => u.verificationStatus === vFilter);
+    }
+
+    if (search && search.trim() !== '') {
+      const keyword = search.trim().toLowerCase();
+      formattedUsers = formattedUsers.filter(
+        (u) =>
+          u.name.toLowerCase().includes(keyword) ||
+          (u.email || '').toLowerCase().includes(keyword) ||
+          u.role.toLowerCase().includes(keyword) ||
+          u.status.toLowerCase().includes(keyword) ||
+          (u.verificationStatus || '').toLowerCase().includes(keyword)
+      );
+    }
 
     res.status(200).json(formattedUsers);
   } catch (error) {
@@ -70,38 +210,78 @@ const getUserById = async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    // Match the same status convention used in getAllUsers (isActive -> Verified / Blocked)
     const userObj = user.toObject();
-    userObj.status = userObj.status || (userObj.isActive ? 'Verified' : 'Blocked');
+    const isSeller = (userObj.role || '').toLowerCase() === 'seller';
+    userObj.isActive = userObj.isActive !== false;
+    userObj.status = userObj.isActive ? 'Active' : 'Blocked';
 
-    // Fetch advertisements posted by this user
-    const userAds = await Advertisement.find({ seller_id: id })
-      .sort({ updatedAt: -1, createdAt: -1 })
-      .select(
-        'title category variety pricePerUnit price quantity unit district status moderationReason images createdAt updatedAt'
+    // Fetch user's advertisements (plus verification request & rating summary for sellers)
+    const [userAds, latestVerificationRequest, sellerReviews] = await Promise.all([
+      Advertisement.find({ seller_id: id })
+        .sort({ updatedAt: -1, createdAt: -1 })
+        .select(
+          'title category variety pricePerUnit price quantity unit district status moderationReason images createdAt updatedAt'
+        ),
+      isSeller
+        ? VerificationRequest.findOne({ sellerId: id })
+            .sort({ createdAt: -1 })
+            .populate('reviewedBy', 'fullName username email')
+            .lean()
+        : Promise.resolve(null),
+      isSeller
+        ? Review.find({ sellerId: id }).select('rating').lean()
+        : Promise.resolve([])
+    ]);
+
+    let ratingSummary = null;
+    if (isSeller) {
+      const reviewCount = sellerReviews.length;
+      const avgRating =
+        reviewCount > 0
+          ? Number(
+              (
+                sellerReviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) /
+                reviewCount
+              ).toFixed(1)
+            )
+          : 0;
+      ratingSummary = { avgRating, rating: avgRating, reviewCount };
+      userObj.isVerified = userObj.isVerified === true;
+      userObj.verificationStatus = resolveVerificationStatus(
+        userObj.isVerified,
+        latestVerificationRequest
       );
+    } else {
+      userObj.isVerified = false;
+      userObj.verificationStatus = null;
+    }
 
     const adStats = {
       total: userAds.length,
       approved: userAds.filter((ad) =>
-        ['approved', 'active'].includes((ad.status || '').toLowerCase())
+        ['approved', 'active'].includes((ad.status || '').trim().toLowerCase())
       ).length,
-      pending: userAds.filter((ad) => (ad.status || '').toLowerCase() === 'pending').length,
-      hidden: userAds.filter((ad) => (ad.status || '').toLowerCase() === 'hidden').length,
-      rejected: userAds.filter((ad) => (ad.status || '').toLowerCase() === 'rejected').length
+      pending: userAds.filter((ad) => {
+        const st = (ad.status || '').trim().toLowerCase();
+        return st === 'pending' || st === '';
+      }).length,
+      hidden: userAds.filter((ad) => (ad.status || '').trim().toLowerCase() === 'hidden').length,
+      rejected: userAds.filter((ad) => (ad.status || '').trim().toLowerCase() === 'rejected').length
     };
 
     res.status(200).json({
       user: userObj,
       ads: userAds,
-      adStats
+      adStats,
+      latestVerificationRequest,
+      ratingSummary
     });
   } catch (error) {
     res.status(500).json({ message: 'Error fetching user details', error: error.message });
   }
 };
 
-// 4. Update User Status
+// 4. Update User Status (block / unblock / verify / unverify / revoke / delete)
 const updateUserStatus = async (req, res) => {
   try {
     const { id, action } = req.params;
@@ -115,11 +295,15 @@ const updateUserStatus = async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    if (targetUser.role === 'admin') {
+    const roleLower = (targetUser.role || '').toLowerCase();
+    if (roleLower === 'admin') {
       return res.status(403).json({ message: 'Cannot block or delete an administrator account!' });
     }
 
     const normalizedAction = (action || '').toLowerCase();
+    const isSeller = roleLower === 'seller';
+    const adminId = getAdminId(req);
+    const noteText = sanitizeNote(req.body?.adminNote ?? req.body?.reason);
     let updateData = {};
     let message = '';
 
@@ -130,9 +314,26 @@ const updateUserStatus = async (req, res) => {
       updateData = { isActive: true };
       message = 'User unblocked successfully';
     } else if (normalizedAction === 'verify') {
-      updateData = { isActive: true };
-      if (targetUser.schema.path('isVerified')) updateData.isVerified = true;
-      message = 'User verified successfully';
+      if (isSeller) {
+        if (targetUser.isActive === false) {
+          return res.status(400).json({
+            message: 'Cannot verify an inactive or blocked seller account. Unblock the seller first.'
+          });
+        }
+        updateData = { isVerified: true };
+        message = 'Seller verified successfully';
+      } else {
+        updateData = { isActive: true };
+        message = 'User activated successfully';
+      }
+    } else if (normalizedAction === 'unverify' || normalizedAction === 'revoke') {
+      if (!isSeller) {
+        return res.status(400).json({
+          message: 'Verification actions can only be applied to seller accounts'
+        });
+      }
+      updateData = { isVerified: false };
+      message = 'Seller verification revoked successfully';
     } else if (normalizedAction === 'delete') {
       await User.findByIdAndDelete(id);
       return res.status(200).json({ message: 'User deleted successfully' });
@@ -140,9 +341,83 @@ const updateUserStatus = async (req, res) => {
       return res.status(400).json({ message: `Unsupported action: ${action}` });
     }
 
-    const user = await User.findByIdAndUpdate(id, updateData, { new: true }).select('-password');
+    const user = await User.findByIdAndUpdate(
+      id,
+      { $set: updateData },
+      { new: true }
+    ).select('-password');
+
+    // Keep VerificationRequest audit collection in sync without overwriting older history
+    if (isSeller && normalizedAction === 'verify') {
+      const reviewedAt = new Date();
+      const latestReq = await VerificationRequest.findOne({ sellerId: id }).sort({
+        createdAt: -1
+      });
+      if (
+        latestReq &&
+        ['pending', 'rejected'].includes((latestReq.status || '').toLowerCase())
+      ) {
+        latestReq.status = 'approved';
+        latestReq.adminNote = noteText || 'Approved by admin.';
+        latestReq.reviewedBy = adminId;
+        latestReq.reviewedAt = reviewedAt;
+        await latestReq.save();
+      }
+      await VerificationRequest.updateMany(
+        { sellerId: id, status: 'pending' },
+        {
+          $set: {
+            status: 'approved',
+            adminNote: noteText || 'Approved by admin.',
+            reviewedBy: adminId,
+            reviewedAt
+          }
+        }
+      );
+    } else if (
+      isSeller &&
+      (normalizedAction === 'unverify' || normalizedAction === 'revoke')
+    ) {
+      const reviewedAt = new Date();
+      await VerificationRequest.updateMany(
+        { sellerId: id, status: 'pending' },
+        {
+          $set: {
+            status: 'rejected',
+            adminNote: noteText || 'Verification revoked by admin.',
+            reviewedBy: adminId,
+            reviewedAt
+          }
+        }
+      );
+      const latestApproved = await VerificationRequest.findOne({
+        sellerId: id,
+        status: 'approved'
+      }).sort({ reviewedAt: -1, createdAt: -1 });
+      if (latestApproved) {
+        latestApproved.status = 'rejected';
+        latestApproved.adminNote = noteText || 'Verification revoked by admin.';
+        latestApproved.reviewedBy = adminId;
+        latestApproved.reviewedAt = reviewedAt;
+        await latestApproved.save();
+      }
+    }
+
     const safeUser = user.toObject();
-    safeUser.status = safeUser.status || (safeUser.isActive ? 'Verified' : 'Blocked');
+    safeUser.isActive = safeUser.isActive !== false;
+    safeUser.status = safeUser.isActive ? 'Active' : 'Blocked';
+
+    if (isSeller) {
+      const latestReq = await VerificationRequest.findOne({ sellerId: id })
+        .sort({ createdAt: -1 })
+        .select('status')
+        .lean();
+      safeUser.isVerified = safeUser.isVerified === true;
+      safeUser.verificationStatus = resolveVerificationStatus(safeUser.isVerified, latestReq);
+    } else {
+      safeUser.isVerified = false;
+      safeUser.verificationStatus = null;
+    }
 
     res.status(200).json({ message, user: safeUser });
   } catch (error) {
@@ -160,11 +435,11 @@ const getAllAds = async (req, res) => {
     if (normalizedStatus === 'approved' || normalizedStatus === 'active') {
       queryFilter = { status: { $in: APPROVED_STATUSES } };
     } else if (normalizedStatus === 'pending') {
-      queryFilter = { status: { $in: ['pending', 'Pending', '', null] } };
+      queryFilter = { status: { $in: PENDING_STATUSES } };
     } else if (normalizedStatus === 'hidden') {
-      queryFilter = { status: { $in: ['hidden', 'Hidden'] } };
+      queryFilter = { status: { $in: HIDDEN_STATUSES } };
     } else if (normalizedStatus === 'rejected') {
-      queryFilter = { status: { $in: ['rejected', 'Rejected'] } };
+      queryFilter = { status: { $in: REJECTED_STATUSES } };
     } else if (normalizedStatus !== 'all') {
       return res.status(400).json({ message: `Invalid status filter: ${status}` });
     }
@@ -172,7 +447,7 @@ const getAllAds = async (req, res) => {
     const ads = await Advertisement.find(queryFilter)
       .populate(
         'seller_id',
-        'fullName username email contactNumber phone farmAddress district profileImage avatar createdAt'
+        'fullName username email contactNumber phone farmAddress district profileImage avatar isVerified createdAt'
       )
       .sort({ updatedAt: -1, createdAt: -1 });
 
@@ -210,10 +485,10 @@ const getPendingAds = async (req, res) => {
   try {
     const { search } = req.query;
 
-    const ads = await Advertisement.find({ status: 'pending' })
+    const ads = await Advertisement.find({ status: { $in: PENDING_STATUSES } })
       .populate(
         'seller_id',
-        'fullName username email contactNumber phone farmAddress district profileImage avatar createdAt'
+        'fullName username email contactNumber phone farmAddress district profileImage avatar isVerified createdAt'
       )
       .sort({ updatedAt: -1, createdAt: -1 });
 
@@ -419,7 +694,7 @@ const getCategories = async (req, res) => {
           description: cat.description || '',
           varieties: Array.isArray(cat.varieties) ? cat.varieties : [],
           isActive: cat.isActive,
-          count: count
+          count
         };
       })
     );
@@ -434,13 +709,13 @@ const addCategory = async (req, res) => {
   try {
     const { name, description, varieties, isActive } = req.body;
 
-    if (!name || !name.trim()) {
+    if (typeof name !== 'string' || !name.trim()) {
       return res.status(400).json({ message: 'Category name is required' });
     }
 
     const newCategory = new Category({
       name: name.trim(),
-      description: description ? description.trim() : '',
+      description: typeof description === 'string' ? description.trim() : '',
       varieties: normalizeVarieties(varieties),
       ...(isActive !== undefined && { isActive: Boolean(isActive) })
     });
@@ -458,16 +733,28 @@ const addCategory = async (req, res) => {
 const updateCategory = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, description, varieties, isActive } = req.body;
 
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid category ID' });
+    }
+
+    const existing = await Category.findById(id);
+    if (!existing) {
+      return res.status(404).json({ message: 'Category not found' });
+    }
+
+    const { name, description, varieties, isActive } = req.body;
     const updateData = {};
+
     if (name !== undefined) {
-      if (!name.trim()) {
+      if (typeof name !== 'string' || !name.trim()) {
         return res.status(400).json({ message: 'Category name cannot be empty' });
       }
       updateData.name = name.trim();
     }
-    if (description !== undefined) updateData.description = description.trim();
+    if (description !== undefined) {
+      updateData.description = typeof description === 'string' ? description.trim() : '';
+    }
     if (varieties !== undefined) updateData.varieties = normalizeVarieties(varieties);
     if (isActive !== undefined) updateData.isActive = Boolean(isActive);
 
@@ -476,8 +763,12 @@ const updateCategory = async (req, res) => {
       runValidators: true
     });
 
-    if (!updatedCategory) {
-      return res.status(404).json({ message: 'Category not found' });
+    // Keep existing advertisements synced if the category was renamed
+    if (updateData.name && updateData.name !== existing.name) {
+      await Advertisement.updateMany(
+        { category: existing.name },
+        { $set: { category: updateData.name } }
+      );
     }
 
     res.status(200).json({ message: 'Category updated successfully', updatedCategory });
@@ -491,7 +782,17 @@ const updateCategory = async (req, res) => {
 
 const deleteCategory = async (req, res) => {
   try {
-    await Category.findByIdAndDelete(req.params.id);
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid category ID' });
+    }
+
+    const deleted = await Category.findByIdAndDelete(id);
+    if (!deleted) {
+      return res.status(404).json({ message: 'Category not found' });
+    }
+
     res.status(200).json({ message: 'Category deleted' });
   } catch (error) {
     res.status(500).json({ message: 'Error deleting category', error: error.message });
@@ -525,6 +826,18 @@ const handleReportAction = async (req, res) => {
       return res.status(404).json({ message: 'Report not found' });
     }
 
+    // Reject mismatched moderation actions instead of silently falling through
+    if (actionType === 'BLOCK_USER' && report.itemType !== 'User') {
+      return res.status(400).json({
+        message: 'BLOCK_USER can only be applied to User reports.'
+      });
+    }
+    if (actionType === 'REMOVE_AD' && report.itemType !== 'Advertisement') {
+      return res.status(400).json({
+        message: 'REMOVE_AD can only be applied to Advertisement reports.'
+      });
+    }
+
     // Execute moderation action matching User and Advertisement schemas
     if (actionType === 'BLOCK_USER' && report.itemType === 'User') {
       if (!report.reportedItem || !mongoose.Types.ObjectId.isValid(report.reportedItem)) {
@@ -536,7 +849,7 @@ const handleReportAction = async (req, res) => {
       if (!targetUser) {
         return res.status(404).json({ message: 'Reported user no longer exists.' });
       }
-      if (targetUser.role === 'admin') {
+      if ((targetUser.role || '').toLowerCase() === 'admin') {
         return res.status(403).json({ message: 'Cannot block an administrator account!' });
       }
       targetUser.isActive = false;
@@ -576,9 +889,28 @@ const handleReportAction = async (req, res) => {
 // 9. Admin Password Update
 const updateAdminPassword = async (req, res) => {
   try {
-    const { currentPassword, newPassword } = req.body;
+    const adminId = getAdminId(req);
+    if (!adminId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
 
-    const admin = await User.findById(req.user.id);
+    const { currentPassword, newPassword } = req.body || {};
+
+    if (typeof currentPassword !== 'string' || !currentPassword) {
+      return res.status(400).json({ message: 'Current password is required' });
+    }
+    if (typeof newPassword !== 'string' || newPassword.trim().length < 6) {
+      return res
+        .status(400)
+        .json({ message: 'New password must be at least 6 characters' });
+    }
+    if (newPassword === currentPassword) {
+      return res
+        .status(400)
+        .json({ message: 'New password must be different from the current password' });
+    }
+
+    const admin = await User.findById(adminId).select('+password');
     if (!admin) {
       return res.status(404).json({ message: 'Admin user not found' });
     }
@@ -597,29 +929,39 @@ const updateAdminPassword = async (req, res) => {
   }
 };
 
-// 10. Platform Summary Report Data
+// 10. Platform Summary Report Data (excludes admins to match dashboard & analytics)
 const getPlatformSummaryReport = async (req, res) => {
   try {
-    const totalSellers = await User.countDocuments({ role: 'seller' });
-    const totalBuyers = await User.countDocuments({ role: 'buyer' });
-    const adminCount = await User.countDocuments({ role: 'admin' });
-
-    const totalUsers = totalSellers + totalBuyers + adminCount;
-
-    const activeAds = await Advertisement.countDocuments({
-      status: { $in: APPROVED_STATUSES }
-    });
-    const pendingAds = await Advertisement.countDocuments({ status: 'pending' });
-    const hiddenAds = await Advertisement.countDocuments({ status: 'hidden' });
-    const rejectedAds = await Advertisement.countDocuments({ status: 'rejected' });
-    const totalCategories = await Category.countDocuments();
-
     const startOfMonth = new Date();
     startOfMonth.setDate(1);
     startOfMonth.setHours(0, 0, 0, 0);
 
-    const newUsersThisMonth = await User.countDocuments({ createdAt: { $gte: startOfMonth } });
-    const newAdsThisMonth = await Advertisement.countDocuments({ createdAt: { $gte: startOfMonth } });
+    const [
+      totalSellers,
+      totalBuyers,
+      activeAds,
+      pendingAds,
+      hiddenAds,
+      rejectedAds,
+      totalCategories,
+      newUsersThisMonth,
+      newAdsThisMonth
+    ] = await Promise.all([
+      User.countDocuments({ role: { $regex: /^seller$/i } }),
+      User.countDocuments({ role: { $regex: /^buyer$/i } }),
+      Advertisement.countDocuments({ status: { $in: APPROVED_STATUSES } }),
+      Advertisement.countDocuments({ status: { $in: PENDING_STATUSES } }),
+      Advertisement.countDocuments({ status: { $in: HIDDEN_STATUSES } }),
+      Advertisement.countDocuments({ status: { $in: REJECTED_STATUSES } }),
+      Category.countDocuments(),
+      User.countDocuments({
+        role: { $not: /^admin$/i },
+        createdAt: { $gte: startOfMonth }
+      }),
+      Advertisement.countDocuments({ createdAt: { $gte: startOfMonth } })
+    ]);
+
+    const totalUsers = totalSellers + totalBuyers;
 
     res.status(200).json({
       success: true,
@@ -642,17 +984,30 @@ const getPlatformSummaryReport = async (req, res) => {
   }
 };
 
-// 11. Get Analytics Data (Users, Ads Status, Categories + Varieties, Districts, Reports, 6-Month Trend)
+// 11. Get Analytics Data (Users, Seller Verification, Ads + Hidden, Categories + Varieties, Reviews, Reports, Districts, 6-Month Trend)
 const getAnalytics = async (req, res) => {
   try {
-    const [users, ads, categories, totalReports, pendingReports] = await Promise.all([
-      User.find({ role: { $ne: 'admin' } }).select('role isActive createdAt').lean(),
+    const [
+      users,
+      ads,
+      categories,
+      reports,
+      verificationRequests,
+      reviews
+    ] = await Promise.all([
+      User.find({ role: { $not: /^admin$/i } })
+        .select('role isActive isVerified fullName username email createdAt')
+        .lean(),
       Advertisement.find()
         .select('category variety status district pricePerUnit price isOrganic createdAt')
         .lean(),
       Category.find().sort({ name: 1 }).lean(),
-      Report.countDocuments(),
-      Report.countDocuments({ status: { $regex: /^pending$/i } })
+      Report.find().select('status itemType adminAction createdAt').lean(),
+      VerificationRequest.find()
+        .sort({ createdAt: -1 })
+        .select('sellerId status reviewedAt createdAt')
+        .lean(),
+      Review.find().select('sellerId rating createdAt').lean()
     ]);
 
     const norm = (str) => (typeof str === 'string' ? str.trim().toLowerCase() : '');
@@ -668,9 +1023,39 @@ const getAnalytics = async (req, res) => {
     const managedUsers = [...sellers, ...buyers];
     const activeUsers = managedUsers.filter((u) => u.isActive !== false).length;
     const blockedUsers = managedUsers.length - activeUsers;
+    const blockedSellers = sellers.filter((u) => u.isActive === false).length;
+    const blockedBuyers = buyers.filter((u) => u.isActive === false).length;
     const newUsersThisMonth = managedUsers.filter(
       (u) => u.createdAt && new Date(u.createdAt) >= startOfMonth
     ).length;
+
+    // 1b. Seller Verification Metrics (uses same effective 'revoked' rule as UserManagement.jsx)
+    const latestReqMap = buildLatestRequestMap(verificationRequests);
+    let verifiedSellers = 0;
+    let pendingVerifications = 0;
+    let revokedVerifications = 0;
+    let rejectedVerifications = 0;
+    let notVerifiedSellers = 0;
+
+    for (const seller of sellers) {
+      const latestReq = latestReqMap.get(String(seller._id));
+      const reqStatus = norm(latestReq?.status);
+
+      if (seller.isVerified === true) {
+        verifiedSellers += 1;
+      } else if (reqStatus === 'pending') {
+        pendingVerifications += 1;
+      } else if (reqStatus === 'revoked' || reqStatus === 'approved') {
+        revokedVerifications += 1;
+      } else if (reqStatus === 'rejected') {
+        rejectedVerifications += 1;
+      } else {
+        notVerifiedSellers += 1;
+      }
+    }
+
+    const verificationRate =
+      sellers.length > 0 ? Math.round((verifiedSellers / sellers.length) * 100) : 0;
 
     // 2. Advertisement Status & Organic Metrics
     let approvedAds = 0;
@@ -682,19 +1067,18 @@ const getAnalytics = async (req, res) => {
 
     const districtMap = new Map();
     const overallVarietyMap = new Map();
-    const categoryAdsMap = new Map(); // normalized category name -> ad[]
+    const categoryAdsMap = new Map();
 
     for (const ad of ads) {
       const status = norm(ad.status);
       if (status === 'approved' || status === 'active') approvedAds += 1;
-      else if (status === 'pending') pendingAds += 1;
+      else if (status === 'pending' || status === '') pendingAds += 1;
       else if (status === 'hidden') hiddenAds += 1;
       else if (status === 'rejected') rejectedAds += 1;
 
       if (ad.isOrganic) organicAds += 1;
       if (ad.createdAt && new Date(ad.createdAt) >= startOfMonth) newAdsThisMonth += 1;
 
-      // District grouping
       const districtLabel = (ad.district || '').trim();
       if (districtLabel) {
         const dKey = districtLabel.toLowerCase();
@@ -703,12 +1087,10 @@ const getAnalytics = async (req, res) => {
         districtMap.set(dKey, existingD);
       }
 
-      // Group ads under normalized category name
       const catKey = norm(ad.category);
       if (!categoryAdsMap.has(catKey)) categoryAdsMap.set(catKey, []);
       categoryAdsMap.get(catKey).push(ad);
 
-      // Overall top varieties (skip empty variety values)
       const varietyLabel = (ad.variety || '').trim();
       if (varietyLabel) {
         const vKey = `${catKey}::${varietyLabel.toLowerCase()}`;
@@ -730,8 +1112,12 @@ const getAnalytics = async (req, res) => {
       }
     }
 
+    const approvalRate = ads.length > 0 ? Math.round((approvedAds / ads.length) * 100) : 0;
+    const organicRate = ads.length > 0 ? Math.round((organicAds / ads.length) * 100) : 0;
+
     // 3. Categories + Configured & Used Varieties Breakdown
     let totalConfiguredVarieties = 0;
+    let unconfiguredVarietiesCount = 0;
     let activeCategories = 0;
     const matchedCatKeys = new Set();
 
@@ -747,7 +1133,6 @@ const getAnalytics = async (req, res) => {
         : [];
       totalConfiguredVarieties += configuredList.length;
 
-      // Seed map with all configured varieties (even if 0 ads use them yet)
       const varMap = new Map();
       for (const vName of configuredList) {
         const vKey = vName.toLowerCase();
@@ -770,7 +1155,7 @@ const getAnalytics = async (req, res) => {
       for (const ad of catAds) {
         const st = norm(ad.status);
         if (st === 'approved' || st === 'active') catApproved += 1;
-        else if (st === 'pending') catPending += 1;
+        else if (st === 'pending' || st === '') catPending += 1;
         else if (st === 'hidden') catHidden += 1;
         else if (st === 'rejected') catRejected += 1;
 
@@ -781,7 +1166,7 @@ const getAnalytics = async (req, res) => {
         const entry = varMap.get(vKey) || {
           name: adVar,
           count: 0,
-          isConfigured: false, // Variety typed on an ad but not in Category Setup
+          isConfigured: false,
           priceSum: 0,
           priceCount: 0
         };
@@ -796,12 +1181,15 @@ const getAnalytics = async (req, res) => {
       }
 
       const varietiesBreakdown = Array.from(varMap.values())
-        .map((v) => ({
-          name: v.name,
-          count: v.count,
-          isConfigured: v.isConfigured,
-          avgPrice: v.priceCount > 0 ? Math.round(v.priceSum / v.priceCount) : 0
-        }))
+        .map((v) => {
+          if (!v.isConfigured) unconfiguredVarietiesCount += 1;
+          return {
+            name: v.name,
+            count: v.count,
+            isConfigured: v.isConfigured,
+            avgPrice: v.priceCount > 0 ? Math.round(v.priceSum / v.priceCount) : 0
+          };
+        })
         .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
       return {
@@ -818,7 +1206,6 @@ const getAnalytics = async (req, res) => {
       };
     });
 
-    // Catch any ads whose category doesn't match a Category document (e.g., deleted/renamed category)
     const orphanAds = [];
     for (const [key, list] of categoryAdsMap.entries()) {
       if (!matchedCatKeys.has(key)) orphanAds.push(...list);
@@ -845,13 +1232,18 @@ const getAnalytics = async (req, res) => {
         orphanVarMap.set(vKey, entry);
       }
 
+      unconfiguredVarietiesCount += orphanVarMap.size;
+
       categoriesAnalytics.push({
         _id: 'uncategorized',
         name: 'Other / Unlisted',
         isActive: true,
         count: orphanAds.length,
         approvedCount: orphanAds.filter((a) => ['approved', 'active'].includes(norm(a.status))).length,
-        pendingCount: orphanAds.filter((a) => norm(a.status) === 'pending').length,
+        pendingCount: orphanAds.filter((a) => {
+          const st = norm(a.status);
+          return st === 'pending' || st === '';
+        }).length,
         hiddenCount: orphanAds.filter((a) => norm(a.status) === 'hidden').length,
         rejectedCount: orphanAds.filter((a) => norm(a.status) === 'rejected').length,
         varietiesCount: 0,
@@ -864,7 +1256,180 @@ const getAnalytics = async (req, res) => {
       });
     }
 
-    // 4. Top Varieties across platform
+// 4. Reports & Moderation Breakdown (auto-groups EVERY report source dynamically)
+    const REPORT_SOURCE_ALIASES = {
+      user: 'user',
+      users: 'user',
+      account: 'user',
+      profile: 'user',
+      advertisement: 'advertisement',
+      advertisements: 'advertisement',
+      ad: 'advertisement',
+      ads: 'advertisement',
+      listing: 'advertisement',
+      listings: 'advertisement',
+      chat: 'chat',
+      chats: 'chat',
+      message: 'chat',
+      messages: 'chat',
+      conversation: 'chat',
+      conversations: 'chat',
+      chat_message: 'chat',
+      chatmessage: 'chat',
+      review: 'review',
+      reviews: 'review'
+    };
+
+    const REPORT_SOURCE_LABELS = {
+      user: 'User Reports',
+      advertisement: 'Ad Reports',
+      chat: 'Chat Reports',
+      review: 'Review Reports',
+      seller: 'Seller Reports',
+      buyer: 'Buyer Reports',
+      other: 'Other / Unspecified'
+    };
+
+    const normalizeSourceKey = (val) =>
+      val
+        .trim()
+        .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+        .toLowerCase()
+        .replace(/\s+/g, '_');
+
+    const formatSourceLabel = (key) => {
+      if (REPORT_SOURCE_LABELS[key]) return REPORT_SOURCE_LABELS[key];
+      const words = key.replace(/[_-]+/g, ' ').trim();
+      if (!words) return 'Other / Unspecified';
+      const title = words.replace(/\b\w/g, (ch) => ch.toUpperCase());
+      return /report/i.test(title) ? title : `${title} Reports`;
+    };
+
+    const detectReportSource = (r) => {
+      const explicitType =
+        r.itemType ??
+        r.targetType ??
+        r.entityType ??
+        r.onModel ??
+        r.refModel ??
+        r.itemModel ??
+        r.reportSource ??
+        r.source ??
+        r.module ??
+        r.reportType ??
+        r.reportedType;
+
+      if (typeof explicitType === 'string' && explicitType.trim()) {
+        const cleaned = normalizeSourceKey(explicitType);
+        return REPORT_SOURCE_ALIASES[cleaned] || cleaned;
+      }
+
+      // Fallback: detect source from linked document IDs if type field is missing
+      if (r.chatId || r.conversationId || r.messageId || r.reportedChatId) return 'chat';
+      if (r.reviewId || r.reportedReviewId) return 'review';
+      if (r.advertisementId || r.adId || r.listingId || r.reportedAdId || r.productId) {
+        return 'advertisement';
+      }
+      if (r.reportedUserId || r.targetUserId || r.sellerId) return 'user';
+
+      if (typeof r.type === 'string' && r.type.trim()) {
+        const cleaned = normalizeSourceKey(r.type);
+        return REPORT_SOURCE_ALIASES[cleaned] || cleaned;
+      }
+
+      return 'other';
+    };
+
+    const totalReports = reports.length;
+    let pendingReports = 0;
+    let resolvedReports = 0;
+    let blockedFromReports = 0;
+    let adsRejectedFromReports = 0;
+    let markedReviewedReports = 0;
+    let noPenaltyReports = 0;
+
+    const reportSourceMap = new Map();
+
+    for (const r of reports) {
+      const isPendingReport = norm(r.status) === 'pending';
+      if (isPendingReport) pendingReports += 1;
+      else resolvedReports += 1;
+
+      const sourceKey = detectReportSource(r);
+      const entry = reportSourceMap.get(sourceKey) || {
+        key: sourceKey,
+        label: formatSourceLabel(sourceKey),
+        count: 0,
+        pending: 0
+      };
+      entry.count += 1;
+      if (isPendingReport) entry.pending += 1;
+      reportSourceMap.set(sourceKey, entry);
+
+      const action = norm(r.adminAction);
+      if (action === 'user blocked') blockedFromReports += 1;
+      else if (action === 'advertisement rejected') adsRejectedFromReports += 1;
+      else if (action === 'marked as reviewed') markedReviewedReports += 1;
+      else if (action === 'resolved without penalty') noPenaltyReports += 1;
+    }
+
+    const bySource = Array.from(reportSourceMap.values()).sort((a, b) => {
+      if (a.key === 'other' && b.key !== 'other') return 1;
+      if (b.key === 'other' && a.key !== 'other') return -1;
+      return b.count - a.count || a.label.localeCompare(b.label);
+    });
+
+    const userReports = reportSourceMap.get('user')?.count || 0;
+    const adReports = reportSourceMap.get('advertisement')?.count || 0;
+    const chatReports = reportSourceMap.get('chat')?.count || 0;
+
+    // 5. Seller Ratings & Reviews Summary
+    const sellerById = new Map(sellers.map((s) => [String(s._id), s]));
+    const ratingBuckets = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    const sellerRatingMap = new Map();
+    let ratingSum = 0;
+    let totalReviews = 0;
+
+    for (const rev of reviews) {
+      const value = Number(rev.rating);
+      if (!Number.isFinite(value) || value < 1 || value > 5) continue;
+
+      totalReviews += 1;
+      ratingSum += value;
+      const starKey = Math.min(5, Math.max(1, Math.round(value)));
+      ratingBuckets[starKey] += 1;
+
+      const sKey = rev.sellerId ? String(rev.sellerId) : '';
+      const seller = sKey ? sellerById.get(sKey) : null;
+      if (seller) {
+        const entry = sellerRatingMap.get(sKey) || {
+          _id: seller._id,
+          name: seller.fullName || seller.username || seller.email || 'Unknown Seller',
+          isVerified: seller.isVerified === true,
+          isActive: seller.isActive !== false,
+          sum: 0,
+          count: 0
+        };
+        entry.sum += value;
+        entry.count += 1;
+        sellerRatingMap.set(sKey, entry);
+      }
+    }
+
+    const avgRating = totalReviews > 0 ? Number((ratingSum / totalReviews).toFixed(1)) : 0;
+    const topRatedSellers = Array.from(sellerRatingMap.values())
+      .map((s) => ({
+        _id: s._id,
+        name: s.name,
+        isVerified: s.isVerified,
+        isActive: s.isActive,
+        avgRating: Number((s.sum / s.count).toFixed(1)),
+        reviewCount: s.count
+      }))
+      .sort((a, b) => b.avgRating - a.avgRating || b.reviewCount - a.reviewCount)
+      .slice(0, 5);
+
+    // 6. Top Varieties across platform
     const topVarieties = Array.from(overallVarietyMap.values())
       .map((v) => ({
         name: v.name,
@@ -875,12 +1440,12 @@ const getAnalytics = async (req, res) => {
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
       .slice(0, 10);
 
-    // 5. Listings by District
+    // 7. Listings by District
     const districts = Array.from(districtMap.values()).sort(
       (a, b) => b.count - a.count || a.name.localeCompare(b.name)
     );
 
-    // 6. Monthly Growth Trend (Last 6 Months)
+    // 8. Monthly Growth Trend (Last 6 Months)
     const now = new Date();
     const monthBuckets = [];
     const monthIndexMap = new Map();
@@ -924,21 +1489,43 @@ const getAnalytics = async (req, res) => {
         hiddenAds,
         rejectedAds,
         newAdsThisMonth,
+        approvalRate,
         organicAds,
+        organicRate,
         conventionalAds: Math.max(0, ads.length - organicAds),
         totalCategories: categories.length,
         activeCategories,
         totalVarieties: totalConfiguredVarieties,
         usedVarieties: overallVarietyMap.size,
+        unconfiguredVarieties: unconfiguredVarietiesCount,
         totalReports,
-        pendingReports
+        pendingReports,
+        resolvedReports,
+        verifiedSellers,
+        pendingVerifications,
+        revokedVerifications,
+        verificationRate,
+        totalReviews,
+        avgRating
       },
       users: {
         sellers: sellers.length,
         buyers: buyers.length,
         active: activeUsers,
         blocked: blockedUsers,
+        blockedSellers,
+        blockedBuyers,
         newThisMonth: newUsersThisMonth
+      },
+      sellerVerification: {
+        totalSellers: sellers.length,
+        verified: verifiedSellers,
+        pending: pendingVerifications,
+        revoked: revokedVerifications,
+        rejected: rejectedVerifications,
+        notVerified: notVerifiedSellers,
+        totalRequests: verificationRequests.length,
+        verificationRate
       },
       adsByStatus: {
         approved: approvedAds,
@@ -947,6 +1534,28 @@ const getAnalytics = async (req, res) => {
         rejected: rejectedAds,
         organic: organicAds,
         conventional: Math.max(0, ads.length - organicAds)
+      },
+      reportsBreakdown: {
+        total: totalReports,
+        pending: pendingReports,
+        resolved: resolvedReports,
+        userReports,
+        adReports,
+        chatReports,
+        bySource,
+        blockedFromReports,
+        adsRejectedFromReports,
+        markedReviewedReports,
+        noPenaltyReports
+      },
+      reviewsSummary: {
+        totalReviews,
+        avgRating,
+        distribution: [5, 4, 3, 2, 1].map((star) => ({
+          star,
+          count: ratingBuckets[star]
+        })),
+        topRatedSellers
       },
       categories: categoriesAnalytics,
       topVarieties,
@@ -965,7 +1574,12 @@ const getAnalytics = async (req, res) => {
 // 12. Get Admin Settings / Profile
 const getAdminSettings = async (req, res) => {
   try {
-    const admin = await User.findById(req.user.id).select('-password');
+    const adminId = getAdminId(req);
+    if (!adminId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const admin = await User.findById(adminId).select('-password');
     if (!admin) {
       return res.status(404).json({ message: 'Admin not found' });
     }
@@ -981,24 +1595,43 @@ const getAdminSettings = async (req, res) => {
 // 13. Update Admin Settings / Profile
 const updateAdminSettings = async (req, res) => {
   try {
-    const { displayName, notificationEmail } = req.body;
-    const admin = await User.findById(req.user.id);
+    const adminId = getAdminId(req);
+    if (!adminId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const { displayName, notificationEmail } = req.body || {};
+    const admin = await User.findById(adminId);
     if (!admin) {
       return res.status(404).json({ message: 'Admin not found' });
     }
 
-    if (displayName) admin.fullName = displayName;
-    if (notificationEmail) admin.email = notificationEmail;
+    if (typeof displayName === 'string' && displayName.trim()) {
+      admin.fullName = displayName.trim();
+    }
+    if (notificationEmail !== undefined) {
+      if (typeof notificationEmail !== 'string' || !notificationEmail.trim()) {
+        return res.status(400).json({ message: 'Notification email cannot be empty' });
+      }
+      const trimmedEmail = notificationEmail.trim().toLowerCase();
+      if (!EMAIL_REGEX.test(trimmedEmail)) {
+        return res.status(400).json({ message: 'Please enter a valid email address' });
+      }
+      admin.email = trimmedEmail;
+    }
 
     await admin.save();
 
     res.status(200).json({
       success: true,
       message: 'Profile updated successfully',
-      displayName: admin.fullName || admin.username,
-      notificationEmail: admin.email
+      displayName: admin.fullName || admin.username || '',
+      notificationEmail: admin.email || ''
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(400).json({ message: 'Email address is already in use' });
+    }
     res.status(500).json({ message: 'Error updating settings', error: error.message });
   }
 };
@@ -1022,5 +1655,5 @@ module.exports = {
   getPlatformSummaryReport,
   getAnalytics,
   getAdminSettings,
-  updateAdminSettings,
+  updateAdminSettings
 };
