@@ -151,6 +151,11 @@ useEffect(() => {
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [isTyping, setIsTyping] = useState(false);
   const [unreadCounts, setUnreadCounts] = useState({});
+  const [showChatOnMobile, setShowChatOnMobile] = useState(Boolean(recipientId));
+  const handleSelectUser = (user) => {
+  setSelectedUser(user);
+  setShowChatOnMobile(true);
+};
 
    // Socket.IO useEffect
 
@@ -457,7 +462,7 @@ if (!socket.connected) {
   };
 
  return (
-  <div className="flex h-screen w-full overflow-hidden bg-white">
+  <div className="flex h-dvh w-full overflow-hidden bg-white">
 
     {/* MAIN SELLER SIDEBAR - SELLER ONLY */}
     {currentUserRole === "seller" && (
@@ -481,17 +486,36 @@ if (!socket.connected) {
         {/* CHAT CONVERSATION LIST */}
         {(currentUserRole === "seller" ||
           currentUserRole === "buyer") && (
+            <div
+              className={`${
+                showChatOnMobile ? "hidden md:flex" : "flex w-full md:w-auto"
+              } h-full shrink-0`}
+            >
+
           <ChatSidebar
             selectedUser={selectedUser}
-            setSelectedUser={setSelectedUser}
+            setSelectedUser={handleSelectUser}
             unreadCounts={unreadCounts}
             setUnreadCounts={setUnreadCounts}
             currentUserId={currentUserId}
           />
+            </div>
         )}
 
         {/* CHAT WINDOW */}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div
+          className={`${
+            showChatOnMobile ? "flex" : "hidden md:flex"
+            } min-w-0 flex-1 flex-col`}
+        >
+            <button
+              type="button"
+              onClick={() => setShowChatOnMobile(false)}
+              className="md:hidden flex items-center gap-2 border-b border-gray-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-700"
+            >
+              ← Back to Chats
+            </button>
+
 
           <ChatHeader
             user={selectedUser}

@@ -661,7 +661,7 @@ const ProductDetails = () => {
                   handleSellerCardClick();
                 }
               }}
-              className="bg-white hover:bg-emerald-50/30 border-2 border-gray-200 hover:border-emerald-600/70 rounded-2xl min-h-[160px] px-6 sm:px-8 py-6 flex items-center justify-between gap-4 sm:gap-6 shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer group"
+              className="bg-white hover:bg-emerald-50/30 border-2 border-gray-200 hover:border-emerald-600/70 rounded-2xl px-4 sm:px-8 py-5 sm:py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6 shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer group"
             >
               <div className="flex items-center gap-4 sm:gap-5 min-w-0 flex-1">
                 <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-black text-xl ring-2 ring-emerald-600/30 group-hover:ring-emerald-600 group-hover:scale-105 transition-all duration-300 shrink-0 overflow-hidden shadow-xs">
@@ -694,7 +694,7 @@ const ProductDetails = () => {
                   </div>
 
                   {/* Live Seller Rating */}
-                  <div className="flex items-center gap-1.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
                     {sellerReviewCount > 0 ? (
                       <>
                         <div
@@ -739,7 +739,7 @@ const ProductDetails = () => {
                 </div>
               </div>
 
-              <div className="flex flex-col items-end gap-2 shrink-0">
+              <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-2 w-full sm:w-auto pt-3 sm:pt-0 border-t sm:border-t-0 border-gray-100 shrink-0">
                 {/* Ad Status Badge */}
                 <span
                   className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border whitespace-nowrap ${statusMeta.className}`}
