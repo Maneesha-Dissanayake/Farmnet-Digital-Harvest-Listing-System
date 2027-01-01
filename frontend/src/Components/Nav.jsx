@@ -64,7 +64,14 @@ function Nav() {
         {/* Desktop Links */}
         <div className="hidden md:flex space-x-8 font-medium">
           <NavLink to="/mainhome" className={getNavLinkClass}>Home</NavLink>
-          <NavLink to="/products" className={getNavLinkClass}>Products</NavLink>
+          <NavLink
+  to="/products"
+  className={({ isActive }) =>
+    getNavLinkClass({ isActive: isActive || location.pathname.startsWith('/listings') })
+  }
+>
+  Products
+</NavLink>
           <NavLink to="/about" className={getNavLinkClass}>About Us</NavLink>
 
           {/* Seller Exclusive */}
@@ -182,7 +189,15 @@ function Nav() {
       {isOpen && (
         <div className="md:hidden mt-4 pb-4 border-t border-slate-100 pt-4 flex flex-col space-y-3 font-medium animate-fadeIn">
           <NavLink to="/mainhome" onClick={() => setIsOpen(false)} className={getMobileLinkClass}>Home</NavLink>
-          <NavLink to="/products" onClick={() => setIsOpen(false)} className={getMobileLinkClass}>Products</NavLink>
+          <NavLink
+  to="/products"
+  onClick={() => setIsOpen(false)}
+  className={({ isActive }) =>
+    getMobileLinkClass({ isActive: isActive || location.pathname.startsWith('/listings') })
+  }
+>
+  Products
+</NavLink>
           <NavLink to="/about" onClick={() => setIsOpen(false)} className={getMobileLinkClass}>About Us</NavLink>
 
           {user?.role === 'seller' && (
