@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Bell, X } from 'lucide-react';
+import { Search, Bell, X, BadgeCheck } from 'lucide-react';
 
 const API_BASE_URL = 'http://localhost:5000';
 
@@ -11,6 +11,12 @@ const getSellerName = (ad) => {
 
 const getUserName = (user) =>
   user?.name || user?.fullName || user?.username || 'Unnamed User';
+
+const isVerifiedSeller = (user) =>
+  Boolean(
+    user?.role?.toLowerCase() === 'seller' &&
+      (user?.isVerified === true || user?.verificationStatus === 'verified')
+  );
 
 // Standalone Report Notification Bell: shows pending count badge & redirects to /admin/report-update
 export const AdminNotificationBell = () => {
@@ -122,6 +128,8 @@ const AdminGlobalSearch = ({
   const navigate = useNavigate();
   const wrapperRef = useRef(null);
   const mountedRef = useRef(true);
+  const hasLoadedRef = useRef(false);
+  const loadingRef = useRef(false);
 
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -158,10 +166,12 @@ const AdminGlobalSearch = ({
     };
   }, []);
 
-  const loadSearchIndex = async () => {
-    if (hasLoaded || loading) return;
+  const loadSearchIndex = useCallback(async (force = false) => {
+    if (loadingRef.current || (!force && hasLoadedRef.current)) return;
+
     try {
-      setLoading(true);
+      loadingRef.current = true;
+      if (mountedRef.current) setLoading(true);
       const token = localStorage.getItem('token');
       const headers = {
         Authorization: `Bearer ${token}`,
@@ -193,14 +203,31 @@ const AdminGlobalSearch = ({
 
       if (mountedRef.current) {
         setData({ users, ads, categories });
+        hasLoadedRef.current = true;
         setHasLoaded(true);
       }
     } catch (err) {
       console.error('Global search index error:', err);
     } finally {
+      loadingRef.current = false;
       if (mountedRef.current) setLoading(false);
     }
-  };
+  }, []);
+
+  // Silently refresh search cache if admin updates users or verification status
+  useEffect(() => {
+    const handleIndexUpdate = () => {
+      if (hasLoadedRef.current) {
+        loadSearchIndex(true);
+      }
+    };
+    window.addEventListener('admin-users-updated', handleIndexUpdate);
+    window.addEventListener('admin-verifications-updated', handleIndexUpdate);
+    return () => {
+      window.removeEventListener('admin-users-updated', handleIndexUpdate);
+      window.removeEventListener('admin-verifications-updated', handleIndexUpdate);
+    };
+  }, [loadSearchIndex]);
 
   const handleChange = (e) => {
     const val = e.target.value;
@@ -226,19 +253,42 @@ const AdminGlobalSearch = ({
     navigate(path);
   };
 
+  const verifiedSellerIds = new Set(
+    data.users
+      .filter((u) => isVerifiedSeller(u) && u?._id)
+      .map((u) => String(u._id))
+  );
+
+  const isAdSellerVerified = (ad) => {
+    const sellerObj = ad?.seller_id && typeof ad.seller_id === 'object' ? ad.seller_id : null;
+    if (sellerObj?.isVerified === true || sellerObj?.verificationStatus === 'verified') {
+      return true;
+    }
+    const sellerId = sellerObj?._id || ad?.seller_id;
+    return Boolean(sellerId && verifiedSellerIds.has(String(sellerId)));
+  };
+
   const q = query.trim().toLowerCase();
 
   const matchedUsers = q
     ? data.users
         .filter((u) => {
           const displayName = getUserName(u).toLowerCase();
+          const verified = isVerifiedSeller(u);
+          const matchesVerifiedKeyword =
+            verified &&
+            ((q.length >= 4 && 'verified'.startsWith(q)) ||
+              (q.includes('verified') && 'verified sellers'.startsWith(q)));
+
           return (
             displayName.includes(q) ||
             u.email?.toLowerCase().includes(q) ||
             u.role?.toLowerCase().includes(q) ||
-            u.status?.toLowerCase().includes(q)
+            u.status?.toLowerCase().includes(q) ||
+            matchesVerifiedKeyword
           );
         })
+        .sort((a, b) => Number(isVerifiedSeller(b)) - Number(isVerifiedSeller(a)))
         .slice(0, 4)
     : [];
 
@@ -319,24 +369,42 @@ const AdminGlobalSearch = ({
               <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
                 Users
               </p>
-              {matchedUsers.map((user) => (
-                <button
-                  key={user._id}
-                  type="button"
-                  onClick={() => handleSelect(`/admin/users/${user._id}`)}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left hover:bg-emerald-50 transition-colors cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-gray-900 truncate">
-                      {getUserName(user)}
-                    </p>
-                    <p className="text-[11px] text-gray-500 truncate">{user.email}</p>
-                  </div>
-                  <span className="text-[10px] font-semibold bg-gray-100 text-gray-600 px-2 py-0.5 rounded shrink-0">
-                    {user.role}
-                  </span>
-                </button>
-              ))}
+              {matchedUsers.map((user) => {
+                const verified = isVerifiedSeller(user);
+                return (
+                  <button
+                    key={user._id}
+                    type="button"
+                    onClick={() => handleSelect(`/admin/users/${user._id}`)}
+                    className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left hover:bg-emerald-50 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-gray-900 flex items-center gap-1 min-w-0">
+                        <span className="truncate">{getUserName(user)}</span>
+                        {verified && (
+                          <span title="Verified Seller" className="inline-flex shrink-0">
+                            <BadgeCheck
+                              size={15}
+                              className="text-emerald-600"
+                              aria-label="Verified Seller"
+                            />
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-[11px] text-gray-500 truncate">{user.email}</p>
+                    </div>
+                    <span
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded shrink-0 ${
+                        verified
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-gray-100 text-gray-600'
+                      }`}
+                    >
+                      {user.role}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -345,28 +413,46 @@ const AdminGlobalSearch = ({
               <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
                 Pending Ads
               </p>
-              {matchedAds.map((ad) => (
-                <button
-                  key={ad._id}
-                  type="button"
-                  onClick={() => handleSelect(`/listings/${ad._id}`)}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left hover:bg-emerald-50 transition-colors cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-gray-900 truncate">
-                      {ad.title || 'Untitled Listing'}
-                    </p>
-                    <p className="text-[11px] text-gray-500 truncate">
-                      {getSellerName(ad)}
-                      {ad.variety ? ` • ${ad.variety}` : ''}
-                      {ad.district ? ` • ${ad.district}` : ''}
-                    </p>
-                  </div>
-                  <span className="text-[10px] font-semibold bg-amber-50 text-amber-700 px-2 py-0.5 rounded shrink-0">
-                    Pending
-                  </span>
-                </button>
-              ))}
+              {matchedAds.map((ad) => {
+                const sellerVerified = isAdSellerVerified(ad);
+                return (
+                  <button
+                    key={ad._id}
+                    type="button"
+                    onClick={() => handleSelect(`/listings/${ad._id}`)}
+                    className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left hover:bg-emerald-50 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-gray-900 truncate">
+                        {ad.title || 'Untitled Listing'}
+                      </p>
+                      <p className="text-[11px] text-gray-500 flex items-center gap-1 min-w-0 overflow-hidden">
+                        <span className="truncate">{getSellerName(ad)}</span>
+                        {sellerVerified && (
+                          <span title="Verified Seller" className="inline-flex shrink-0">
+                            <BadgeCheck
+                              size={12}
+                              className="text-emerald-600"
+                              aria-label="Verified Seller"
+                            />
+                          </span>
+                        )}
+                        {(ad.variety || ad.district) && (
+                          <span className="truncate text-gray-400">
+                            {[ad.variety, ad.district]
+                              .filter(Boolean)
+                              .map((v) => `• ${v}`)
+                              .join(' ')}
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-semibold bg-amber-50 text-amber-700 px-2 py-0.5 rounded shrink-0">
+                      Pending
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
 

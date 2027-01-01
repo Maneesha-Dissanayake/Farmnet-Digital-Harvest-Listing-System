@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Sidebar from './Components/AdminSidebar';
 import AdminGlobalSearch, { AdminNotificationBell } from './Components/AdminGlobalSearch';
-import {Filter, Ban, Trash2, Lock, CheckCircle } from 'lucide-react';
+import { Filter, Ban, Trash2, Lock, BadgeCheck, Clock } from 'lucide-react';
 
 const API_BASE_URL = 'http://localhost:5000';
 
@@ -30,15 +30,62 @@ const getSellerName = (ad) => {
   return seller?.fullName || seller?.username || seller?.email || ad?.sellerName || 'Unknown Seller';
 };
 
+const isUserBlocked = (user) => user?.isActive === false || user?.status === 'Blocked';
+
+const getUserStatusMeta = (user) => {
+  const blocked = isUserBlocked(user);
+  const isSeller = (user?.role || '').toLowerCase() === 'seller';
+  const isVerified = isSeller && user?.isVerified === true;
+
+  if (blocked) {
+    return {
+      label: 'Blocked',
+      title: isVerified ? 'Account blocked (previously verified seller)' : 'Account is blocked',
+      className: 'bg-red-50 text-red-700 border-red-200',
+      dotClass: 'bg-red-500',
+      showVerifiedIcon: false
+    };
+  }
+
+  if (isSeller) {
+    return isVerified
+      ? {
+          label: 'Verified',
+          title: 'Verified seller',
+          className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          dotClass: '',
+          showVerifiedIcon: true
+        }
+      : {
+          label: 'Not Verified',
+          title: 'Seller is not verified',
+          className: 'bg-gray-100 text-gray-600 border-gray-200',
+          dotClass: 'bg-gray-400',
+          showVerifiedIcon: false
+        };
+  }
+
+  return {
+    label: 'Active',
+    title: 'Active buyer account',
+    className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    dotClass: 'bg-emerald-500',
+    showVerifiedIcon: false
+  };
+};
+
 const AdminDashboard = () => {
   const navigate = useNavigate();
 
   // State for storing dashboard statistics
   const [dashboardStats, setDashboardStats] = useState({
-    totalUsers: '0',
-    verifiedSellers: '0',
-    registeredBuyers: '0',
-    activeListings: '0'
+    totalUsers: 0,
+    totalSellers: 0,
+    verifiedSellers: 0,
+    pendingVerifications: 0,
+    registeredBuyers: 0,
+    activeListings: 0,
+    pendingAds: 0
   });
 
   // State for storing recent users and pending advertisements
@@ -63,27 +110,35 @@ const AdminDashboard = () => {
         'Content-Type': 'application/json'
       };
 
-      // 1. Fetch Stats from Backend
-      const statsRes = await fetch(`${API_BASE_URL}/api/admin/stats`, { headers });
+      const [statsRes, usersRes, adsRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/api/admin/stats`, { headers }),
+        fetch(`${API_BASE_URL}/api/admin/users`, { headers }),
+        fetch(`${API_BASE_URL}/api/admin/ads/pending`, { headers })
+      ]);
+
+      // 1. Stats from Backend
       if (statsRes.ok) {
         const statsData = await statsRes.json();
         setDashboardStats({
-          totalUsers: statsData.totalUsers ?? statsData.totalCount ?? '0',
-          verifiedSellers: statsData.verifiedSellers ?? statsData.sellersCount ?? statsData.verifiedCount ?? '0',
-          registeredBuyers: statsData.registeredBuyers ?? statsData.buyersCount ?? '0',
-          activeListings: statsData.activeListings ?? statsData.listingsCount ?? '0'
+          totalUsers: Number(statsData.totalUsers ?? statsData.totalCount ?? 0),
+          totalSellers: Number(statsData.totalSellers ?? 0),
+          verifiedSellers: Number(
+            statsData.verifiedSellers ?? statsData.sellersCount ?? statsData.verifiedCount ?? 0
+          ),
+          pendingVerifications: Number(statsData.pendingVerifications ?? 0),
+          registeredBuyers: Number(statsData.registeredBuyers ?? statsData.buyersCount ?? 0),
+          activeListings: Number(statsData.activeListings ?? statsData.listingsCount ?? 0),
+          pendingAds: Number(statsData.pendingAds ?? 0)
         });
       }
 
-      // 2. Fetch Recent Users from Backend
-      const usersRes = await fetch(`${API_BASE_URL}/api/admin/users`, { headers });
+      // 2. Recent Users from Backend
       if (usersRes.ok) {
         const usersData = await usersRes.json();
         setRecentUsers(Array.isArray(usersData) ? usersData : usersData?.users || []);
       }
 
-      // 3. Fetch Pending Ads from Backend
-      const adsRes = await fetch(`${API_BASE_URL}/api/admin/ads/pending`, { headers });
+      // 3. Pending Ads from Backend
       if (adsRes.ok) {
         const adsData = await adsRes.json();
         setPendingAds(Array.isArray(adsData) ? adsData : adsData?.ads || []);
@@ -164,11 +219,14 @@ const AdminDashboard = () => {
           filterRole === 'All' || user.role?.toLowerCase() === filterRole.toLowerCase();
         if (!matchesRole) return false;
         if (!query) return true;
+
+        const statusLabel = getUserStatusMeta(user).label.toLowerCase();
+
         return (
           user.name?.toLowerCase().includes(query) ||
           user.email?.toLowerCase().includes(query) ||
           user.role?.toLowerCase().includes(query) ||
-          user.status?.toLowerCase().includes(query)
+          statusLabel.includes(query)
         );
       })
     : [];
@@ -206,103 +264,143 @@ const AdminDashboard = () => {
               placeholder="Global search..."
               onSearchChange={setSearchTerm}
             />
-            <AdminNotificationBell />          
+            <AdminNotificationBell />
           </div>
         </header>
 
         <div className="p-8 space-y-6">
           {/* Top Statistics Cards */}
-          <div className="grid grid-cols-4 gap-6">
-            <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm relative">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+            <Link
+              to="/admin/users"
+              className="block bg-white p-6 rounded-xl border border-gray-200 hover:border-green-400 shadow-sm transition-colors"
+            >
               <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Total Users</p>
               <h2 className="text-3xl font-bold text-green-700">{dashboardStats.totalUsers}</h2>
-              <p className="text-xs text-green-600 mt-2 flex items-center gap-1 font-medium">
-                ↗ Analytics synced
+              <p className="text-xs text-green-600 mt-2 font-medium">
+                {dashboardStats.totalSellers} sellers • {dashboardStats.registeredBuyers} buyers
               </p>
-            </div>
-            <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm relative">
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Verified Sellers</p>
+            </Link>
+
+            <Link
+              to="/admin/users?tab=verifications"
+              className="block bg-white p-6 rounded-xl border border-gray-200 hover:border-emerald-400 shadow-sm transition-colors"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">
+                  Verified Sellers
+                </p>
+                {dashboardStats.pendingVerifications > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
+                    <Clock size={12} />
+                    {dashboardStats.pendingVerifications} pending
+                  </span>
+                )}
+              </div>
               <h2 className="text-3xl font-bold text-gray-900">{dashboardStats.verifiedSellers}</h2>
-              <p className="text-xs text-orange-500 mt-2 font-medium flex items-center gap-1">
-                ⏱ Active sellers
+              <p className="text-xs text-gray-500 mt-2 font-medium">
+                Of {dashboardStats.totalSellers} registered sellers
               </p>
-            </div>
-            <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm relative">
+            </Link>
+
+            <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
               <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Registered Buyers</p>
               <h2 className="text-3xl font-bold text-gray-900">{dashboardStats.registeredBuyers}</h2>
-              <p className="text-xs text-green-600 mt-2 font-medium flex items-center gap-1">
-                🚀 Platform reach
+              <p className="text-xs text-green-600 mt-2 font-medium">
+                Platform reach
               </p>
             </div>
-            <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm relative">
+
+            <Link
+              to="/admin/ads"
+              className="block bg-white p-6 rounded-xl border border-gray-200 hover:border-green-400 shadow-sm transition-colors"
+            >
               <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Active Listings</p>
               <h2 className="text-3xl font-bold text-green-700">{dashboardStats.activeListings}</h2>
-              <p className="text-xs text-gray-400 mt-2 font-medium flex items-center gap-1">
-                ⏱ Live on marketplace
+              <p
+                className={`text-xs mt-2 font-medium ${
+                  dashboardStats.pendingAds > 0 ? 'text-amber-600' : 'text-gray-400'
+                }`}
+              >
+                {dashboardStats.pendingAds > 0
+                  ? `${dashboardStats.pendingAds} awaiting review`
+                  : 'Live on marketplace'}
               </p>
-            </div>
+            </Link>
           </div>
 
           {/* Main Dashboard Content Layout */}
-          <div className="grid grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* User Moderation Table Section */}
-            <div className="col-span-2 bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[500px]">
-              <div className="p-5 flex justify-between items-center border-b border-gray-200 relative">
+            <div className="lg:col-span-2 bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[500px]">
+              <div className="p-5 flex flex-wrap justify-between items-center gap-3 border-b border-gray-200 relative">
                 <div>
                   <h3 className="font-bold text-gray-900 text-lg">User Moderation</h3>
                   <p className="text-xs text-gray-500">Monitor and manage platform participants</p>
                 </div>
 
-                {/* Working Filter Button & Dropdown Menu */}
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setIsFilterOpen(!isFilterOpen)}
-                    className="flex items-center gap-2 border border-gray-200 px-3 py-1.5 rounded-lg text-sm text-gray-600 hover:bg-gray-50 font-medium transition-colors cursor-pointer"
-                  >
-                    <Filter size={16} /> Filter: {filterRole}
-                  </button>
-
-                  {isFilterOpen && (
-                    <div className="absolute right-0 mt-2 w-36 bg-white border border-gray-200 rounded-lg shadow-lg z-20 py-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFilterRole('All');
-                          setIsFilterOpen(false);
-                        }}
-                        className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 font-medium cursor-pointer"
-                      >
-                        All Users
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFilterRole('Seller');
-                          setIsFilterOpen(false);
-                        }}
-                        className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 font-medium cursor-pointer"
-                      >
-                        Sellers
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFilterRole('Buyer');
-                          setIsFilterOpen(false);
-                        }}
-                        className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 font-medium cursor-pointer"
-                      >
-                        Buyers
-                      </button>
-                    </div>
+                <div className="flex items-center gap-2">
+                  {dashboardStats.pendingVerifications > 0 && (
+                    <Link
+                      to="/admin/users?tab=verifications"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors whitespace-nowrap"
+                    >
+                      <Clock size={14} />
+                      Review Verifications ({dashboardStats.pendingVerifications})
+                    </Link>
                   )}
+
+                  {/* Working Filter Button & Dropdown Menu */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setIsFilterOpen(!isFilterOpen)}
+                      className="flex items-center gap-2 border border-gray-200 px-3 py-1.5 rounded-lg text-sm text-gray-600 hover:bg-gray-50 font-medium transition-colors cursor-pointer"
+                    >
+                      <Filter size={16} /> Filter: {filterRole}
+                    </button>
+
+                    {isFilterOpen && (
+                      <div className="absolute right-0 mt-2 w-36 bg-white border border-gray-200 rounded-lg shadow-lg z-20 py-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFilterRole('All');
+                            setIsFilterOpen(false);
+                          }}
+                          className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 font-medium cursor-pointer"
+                        >
+                          All Users
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFilterRole('Seller');
+                            setIsFilterOpen(false);
+                          }}
+                          className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 font-medium cursor-pointer"
+                        >
+                          Sellers
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFilterRole('Buyer');
+                            setIsFilterOpen(false);
+                          }}
+                          className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 font-medium cursor-pointer"
+                        >
+                          Buyers
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
               <div className="flex-1 overflow-y-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="text-[11px] text-gray-500 uppercase tracking-wider bg-gray-50/50 border-b border-gray-200">
+                  <thead className="sticky top-0 z-10 text-[11px] text-gray-500 uppercase tracking-wider bg-gray-50 border-b border-gray-200">
                     <tr>
                       <th className="px-5 py-3 font-semibold">User</th>
                       <th className="px-5 py-3 font-semibold">Role</th>
@@ -312,84 +410,87 @@ const AdminDashboard = () => {
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {filteredUsers.length > 0 ? (
-                      filteredUsers.map((user) => (
-                        <tr
-                          key={user._id}
-                          onClick={() => navigate(`/admin/users/${user._id}`)}
-                          className="hover:bg-gray-50 transition-colors cursor-pointer"
-                        >
-                          <td className="px-5 py-4">
-                            <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-full bg-[#1e293b] text-white flex items-center justify-center font-semibold text-sm shrink-0">
-                                {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
-                              </div>
-                              <div className="min-w-0">
-                                <p className="font-bold text-gray-900 truncate">{user.name}</p>
-                                <p className="text-xs text-gray-500 truncate">{user.email}</p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-5 py-4">
-                            <span
-                              className={`px-2 py-1 rounded-md text-xs font-semibold ${
-                                user.role === 'Seller' ? 'bg-[#d1fae5] text-green-800' : 'bg-gray-100 text-gray-600'
-                              }`}
-                            >
-                              {user.role}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4">
-                            <span
-                              className={`flex items-center gap-1.5 text-xs font-semibold ${
-                                user.status === 'Verified'
-                                  ? 'text-green-600'
-                                  : user.status === 'Blocked'
-                                  ? 'text-red-600'
-                                  : 'text-orange-500'
-                              }`}
-                            >
-                              <CheckCircle size={14} className={user.status === 'Verified' ? 'block' : 'hidden'} />
-                              {user.status === 'Pending' && <span className="w-1.5 h-1.5 rounded-full bg-orange-500"></span>}
-                              {user.status === 'Blocked' && <span className="w-1.5 h-1.5 rounded-full bg-red-600"></span>}
-                              {user.status}
-                            </span>
-                          </td>
-                          <td
-                            className="px-5 py-4 text-right"
-                            onClick={(e) => e.stopPropagation()}
+                      filteredUsers.map((user) => {
+                        const blocked = isUserBlocked(user);
+                        const isSeller = (user.role || '').toLowerCase() === 'seller';
+                        const statusMeta = getUserStatusMeta(user);
+
+                        return (
+                          <tr
+                            key={user._id}
+                            onClick={() => navigate(`/admin/users/${user._id}`)}
+                            className="hover:bg-gray-50 transition-colors cursor-pointer"
                           >
-                            <div className="flex justify-end gap-3 text-gray-400">
-                              {user.status !== 'Blocked' ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleUserAction(e, user._id, 'block', user.name)}
-                                  className="hover:text-orange-500 transition-colors cursor-pointer"
-                                  title="Block User"
-                                >
-                                  <Ban size={18} />
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleUserAction(e, user._id, 'unblock', user.name)}
-                                  className="hover:text-green-600 transition-colors cursor-pointer"
-                                  title="Unblock User"
-                                >
-                                  <Lock size={18} />
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={(e) => handleUserAction(e, user._id, 'delete', user.name)}
-                                className="hover:text-red-600 transition-colors cursor-pointer"
-                                title="Delete User"
+                            <td className="px-5 py-4">
+                              <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-full bg-[#1e293b] text-white flex items-center justify-center font-semibold text-sm shrink-0">
+                                  {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="font-bold text-gray-900 truncate">{user.name}</p>
+                                  <p className="text-xs text-gray-500 truncate">{user.email}</p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-5 py-4">
+                              <span
+                                className={`px-2 py-1 rounded-md text-xs font-semibold ${
+                                  isSeller ? 'bg-[#d1fae5] text-green-800' : 'bg-gray-100 text-gray-600'
+                                }`}
                               >
-                                <Trash2 size={18} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
+                                {user.role}
+                              </span>
+                            </td>
+                            <td className="px-5 py-4">
+                              <span
+                                title={statusMeta.title}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap ${statusMeta.className}`}
+                              >
+                                {statusMeta.showVerifiedIcon ? (
+                                  <BadgeCheck size={13} />
+                                ) : (
+                                  <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
+                                )}
+                                {statusMeta.label}
+                              </span>
+                            </td>
+                            <td
+                              className="px-5 py-4 text-right"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <div className="flex justify-end gap-3 text-gray-400">
+                                {!blocked ? (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => handleUserAction(e, user._id, 'block', user.name)}
+                                    className="hover:text-orange-500 transition-colors cursor-pointer"
+                                    title="Block User"
+                                  >
+                                    <Ban size={18} />
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => handleUserAction(e, user._id, 'unblock', user.name)}
+                                    className="hover:text-green-600 transition-colors cursor-pointer"
+                                    title="Unblock User"
+                                  >
+                                    <Lock size={18} />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleUserAction(e, user._id, 'delete', user.name)}
+                                  className="hover:text-red-600 transition-colors cursor-pointer"
+                                  title="Delete User"
+                                >
+                                  <Trash2 size={18} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
                     ) : (
                       <tr>
                         <td colSpan="4" className="text-center py-8 text-gray-400 text-sm">
@@ -411,7 +512,7 @@ const AdminDashboard = () => {
             </div>
 
             {/* Ad Moderation Queue Section */}
-            <div className="col-span-1 bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col h-[500px]">
+            <div className="lg:col-span-1 bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col h-[500px]">
               <div className="p-5 border-b border-gray-200">
                 <h3 className="font-bold text-gray-900 text-lg">Moderation Queue</h3>
                 <p className="text-xs text-gray-500 mt-1">

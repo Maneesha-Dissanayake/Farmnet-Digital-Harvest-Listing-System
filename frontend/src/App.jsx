@@ -32,7 +32,6 @@ import CategorySetup from './Pages/Admin/CategorySetup';
 import Settings from './Pages/Admin/Settings';
 import ReportSummary from './Pages/Admin/ReportSummary';
 import AdminUserDetails from './Pages/Admin/AdminUserDetails';
-import SellerVerifications from './Pages/Admin/SellerVerifications';
 
 // Prevent logged-in sellers/admins from visiting guest/buyer routes
 function GuestOrBuyerRoute() {
@@ -130,7 +129,10 @@ function App() {
           <Route path="/admin/settings" element={<Settings />} />
           <Route path="/admin/reports" element={<ReportSummary />} />
           <Route path="/admin/users/:id" element={<AdminUserDetails />} />
-          <Route path="/admin/verifications" element={<SellerVerifications />} />
+          <Route
+            path="/admin/verifications"
+            element={<Navigate to="/admin/users?tab=verifications" replace />}
+          />
         </Route>
       </Routes>
     </div>
