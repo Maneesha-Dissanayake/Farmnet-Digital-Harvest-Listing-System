@@ -13,7 +13,8 @@ import {
   FiPhone,
   FiEyeOff,
   FiTrash2,
-  FiXCircle
+  FiXCircle,
+  FiStar
 } from 'react-icons/fi';
 import Nav from '../Components/Nav';
 import Swal from 'sweetalert2';
@@ -38,6 +39,7 @@ const extractAvatar = (obj) => {
     obj.profileImage || obj.profilePicture || obj.profilePic || obj.avatar || obj.photo || ''
   );
 };
+
 const normalizeStatus = (status) => {
   const s = String(status || '').trim().toLowerCase();
   if (s === 'approved' || s === 'active') return 'approved';
@@ -115,18 +117,47 @@ const ProductDetails = () => {
       navigate('/login', { replace: true });
     }
   }, [id, navigate]);
-//fetch latest seller profile updates
-  useEffect(() => {
 
-    const sellerObj = product?.seller_id && typeof product.seller_id === 'object' ? product.seller_id : null;
+  // Fetch latest seller profile updates (avatar, verification status, rating)
+  useEffect(() => {
+    const sellerObj =
+      product?.seller_id && typeof product.seller_id === 'object' ? product.seller_id : null;
     const sellerId = sellerObj?._id || product?.seller_id;
+
+    // Clear stale seller data when switching between listings
+    setLiveSellerProfile(null);
+    setAvatarLoadError(false);
+
     if (!sellerId) return;
+
+    let isCancelled = false;
 
     const syncSellerProfile = async () => {
       try {
         const res = await axios.get(`${API_BASE_URL}/api/sellers/${sellerId}`);
-        if (res.data) {
-          setLiveSellerProfile(res.data.seller || res.data.user || res.data);
+        if (!isCancelled && res.data) {
+          const baseProfile = res.data.seller || res.data.user || res.data;
+          const resolvedVerified =
+            res.data.isVerified !== undefined
+              ? res.data.isVerified
+              : res.data.seller?.isVerified !== undefined
+              ? res.data.seller.isVerified
+              : res.data.user?.isVerified;
+
+          setLiveSellerProfile({
+            ...baseProfile,
+            ...(resolvedVerified !== undefined ? { isVerified: resolvedVerified } : {}),
+            rating:
+              res.data.rating ??
+              res.data.avgRating ??
+              baseProfile?.rating ??
+              baseProfile?.avgRating ??
+              0,
+            reviewCount:
+              res.data.reviewCount ??
+              baseProfile?.reviewCount ??
+              0
+          });
           setAvatarLoadError(false);
         }
       } catch (err) {
@@ -135,6 +166,10 @@ const ProductDetails = () => {
     };
 
     syncSellerProfile();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [product]);
 
   // Track buyer view
@@ -248,19 +283,49 @@ const ProductDetails = () => {
     ? new Date(product.harvestDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     : 'Available Now';
 
-  // Safe fallbacks supporting both User schema naming conventions
-  const sellerName = sellerObj?.fullName || sellerObj?.username || sellerObj?.email || 'Verified Cultivator';
-  const sellerLocation = sellerObj?.farmAddress || sellerObj?.district || product.district || 'Sri Lanka';
-  const sellerPhone = sellerObj?.contactNumber || sellerObj?.phone || '';
+  // Safe fallbacks prioritizing liveSellerProfile when available
+  const sellerName =
+    liveSellerProfile?.fullName ||
+    liveSellerProfile?.username ||
+    sellerObj?.fullName ||
+    sellerObj?.username ||
+    sellerObj?.email ||
+    'FarmNet Seller';
+  const sellerLocation =
+    liveSellerProfile?.farmAddress ||
+    sellerObj?.farmAddress ||
+    liveSellerProfile?.district ||
+    sellerObj?.district ||
+    product.district ||
+    'Sri Lanka';
+  const sellerPhone =
+    liveSellerProfile?.contactNumber ||
+    liveSellerProfile?.phone ||
+    sellerObj?.contactNumber ||
+    sellerObj?.phone ||
+    '';
   const sellerAvatar = extractAvatar(liveSellerProfile) || extractAvatar(sellerObj);
 
-  console.log("SELLER NAME:", sellerName);
-  console.log("SELLER OBJECT:", product.seller_id);
+  // Strict verified check: only show Verified badge when isVerified is explicitly true
+  const isSellerVerified =
+    liveSellerProfile?.isVerified !== undefined
+      ? liveSellerProfile.isVerified === true
+      : sellerObj?.isVerified === true;
+
+  // Live seller rating & review count
+  const rawRating = Number(
+    liveSellerProfile?.rating ?? liveSellerProfile?.avgRating ?? sellerObj?.rating ?? 0
+  );
+  const rawReviewCount = Number(
+    liveSellerProfile?.reviewCount ?? sellerObj?.reviewCount ?? 0
+  );
+  const sellerRating = Number.isFinite(rawRating) && rawRating > 0 ? rawRating : 0;
+  const sellerReviewCount =
+    Number.isFinite(rawReviewCount) && rawReviewCount > 0 ? Math.floor(rawReviewCount) : 0;
 
   // Navigate to admin user details view for admins, public seller profile for buyers/sellers
   const handleSellerCardClick = () => {
     if (isAdmin) {
-      // Confirm this route matches your admin single-user route in App.js
       if (sellerId) {
         navigate(`/admin/users/${sellerId}`);
       } else {
@@ -596,9 +661,9 @@ const ProductDetails = () => {
                   handleSellerCardClick();
                 }
               }}
-              className="bg-white hover:bg-emerald-50/30 border-2 border-gray-200 hover:border-emerald-600/70 rounded-2xl min-h-[160px] px-6 sm:px-8 py-6 flex items-center justify-between gap-6 shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer group"
+              className="bg-white hover:bg-emerald-50/30 border-2 border-gray-200 hover:border-emerald-600/70 rounded-2xl min-h-[160px] px-6 sm:px-8 py-6 flex items-center justify-between gap-4 sm:gap-6 shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer group"
             >
-              <div className="flex items-center gap-4 sm:gap-5 min-w-0">
+              <div className="flex items-center gap-4 sm:gap-5 min-w-0 flex-1">
                 <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-black text-xl ring-2 ring-emerald-600/30 group-hover:ring-emerald-600 group-hover:scale-105 transition-all duration-300 shrink-0 overflow-hidden shadow-xs">
                   {sellerAvatar && !avatarLoadError ? (
                     <img
@@ -608,16 +673,58 @@ const ProductDetails = () => {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <span>{sellerName.charAt(0).toUpperCase() || 'V'}</span>
+                    <span>{sellerName.charAt(0).toUpperCase() || 'F'}</span>
                   )}
                 </div>
 
                 <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <h3 className="text-base sm:text-lg font-black text-gray-900 group-hover:text-emerald-800 transition truncate">
                       {sellerName}
                     </h3>
-                    <FiCheckCircle className="text-emerald-600 text-base shrink-0 group-hover:scale-110 transition-transform" />
+                    {isSellerVerified && (
+                      <span
+                        title="Verified Seller"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold shrink-0"
+                      >
+                        <FiCheckCircle className="text-emerald-600 text-xs shrink-0" />
+                        Verified
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Live Seller Rating */}
+                  <div className="flex items-center gap-1.5 text-xs">
+                    {sellerReviewCount > 0 ? (
+                      <>
+                        <div
+                          className="flex items-center gap-0.5 shrink-0"
+                          aria-label={`Rated ${sellerRating.toFixed(1)} out of 5`}
+                        >
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <FiStar
+                              key={star}
+                              className={`text-xs ${
+                                star <= Math.round(sellerRating)
+                                  ? 'text-amber-400 fill-amber-400'
+                                  : 'text-gray-300'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <span className="font-bold text-gray-800">
+                          {sellerRating.toFixed(1)}
+                        </span>
+                        <span className="text-gray-500 font-medium">
+                          ({sellerReviewCount} {sellerReviewCount === 1 ? 'review' : 'reviews'})
+                        </span>
+                      </>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-gray-400 font-medium">
+                        <FiStar className="text-xs text-gray-300 shrink-0" />
+                        No reviews yet
+                      </span>
+                    )}
                   </div>
 
                   <p className="text-xs sm:text-sm text-gray-500 font-medium truncate">
@@ -626,7 +733,7 @@ const ProductDetails = () => {
 
                   {sellerPhone && (
                     <p className="text-xs text-emerald-700 font-bold flex items-center gap-1">
-                      <FiPhone className="text-xs" /> {sellerPhone}
+                      <FiPhone className="text-xs shrink-0" /> {sellerPhone}
                     </p>
                   )}
                 </div>
@@ -767,7 +874,6 @@ const ProductDetails = () => {
                   <button
                     type="button"
                     onClick={async () => {
-                      console.log("CHAT BUTTON CLICKED!");
                       const token = localStorage.getItem('token');
 
                       if (!token) {
@@ -778,9 +884,7 @@ const ProductDetails = () => {
                       }
 
                       if (!currentUserId || !sellerId) {
-                        console.log("Current User ID:", currentUserId);
-                        console.log("Seller ID:", sellerId);
-                        alert("User ID or Seller ID is missing!");
+                        alert('User ID or Seller ID is missing!');
                         return;
                       }
 
@@ -799,8 +903,6 @@ const ProductDetails = () => {
                           }
                         );
 
-                        console.log("CONVERSATION:", response.data);
-
                         if (response.data.success) {
                           if (currentUserRole === 'buyer' && id) {
                             axios
@@ -811,15 +913,12 @@ const ProductDetails = () => {
                               )
                               .catch(() => {});
                           }
-                          const chatUrl = `/chat?recipient=${sellerId}&product=${product._id}&name=${encodeURIComponent(sellerName)}&image=${encodeURIComponent(sellerAvatar || "")}`;
-
-                          console.log("CHAT URL:", chatUrl);
-
+                          const chatUrl = `/chat?recipient=${sellerId}&product=${product._id}&name=${encodeURIComponent(sellerName)}&image=${encodeURIComponent(sellerAvatar || '')}`;
                           navigate(chatUrl);
                         }
                       } catch (error) {
                         console.error(
-                          "Failed to create conversation:",
+                          'Failed to create conversation:',
                           error.response?.data || error
                         );
                       }
